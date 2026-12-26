@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TransitLens-AI — Pune Urban Mobility MVP</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-accent" aria-hidden="true"></div>
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
+            <rect x="2" y="2" width="24" height="24" rx="7" fill="#0f172a" stroke="#38bdf8" stroke-width="2" />
+            <path d="M7 18 L12 10 L17 15 L21 9" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="7" cy="18" r="2" fill="#a78bfa" />
+            <circle cx="21" cy="9" r="2" fill="#34d399" />
+          </svg>
+        </div>
+        <div>
+          <h1>TransitLens-AI</h1>
+          <p class="subtitle" data-i18n="subtitle">Offline-first multimodal transit assistant (Pune sample network)</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <span id="mode-badge" class="badge badge-offline" data-i18n="offlineBadge">Offline Mode</span>
+        <span class="badge badge-sample" data-i18n="sampleBadge">Illustrative Sample Data</span>
+        <div class="lang-switch" role="group" aria-label="Language selector">
+          <button type="button" class="lang-btn active" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-lang="hi" aria-pressed="false">हिं</button>
+          <button type="button" class="lang-btn" data-lang="mr" aria-pressed="false">मरा</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-layout">
+    <section id="alert-banner" class="alert-banner" aria-live="polite" hidden>
+      <div class="alert-banner-header">
+        <span class="alert-dot" aria-hidden="true"></span>
+        <strong data-i18n="alertsTitle">Simulated Service Alerts</strong>
+        <button id="toggle-alerts-btn" type="button" class="link-btn" data-i18n="showDetails">Show details</button>
+      </div>
+      <div id="alert-list" class="alert-list" hidden></div>
+    </section>
+
+    <div class="workspace-grid">
+      <aside class="sidebar">
+        <section class="card" aria-labelledby="planner-heading">
+          <h2 id="planner-heading" data-i18n="plannerTitle">Trip Planner</h2>
+          <form id="plan-form">
+            <div class="field">
+              <label for="origin-select" data-i18n="originLabel">Origin</label>
+              <select id="origin-select" name="origin" required></select>
+            </div>
+
+            <div class="swap-row">
+              <button id="swap-btn" type="button" class="icon-btn" title="Swap stations" data-i18n-title="swapTitle">
+                &#8645; <span data-i18n="swapLabel">Swap</span>
+              </button>
+            </div>
+
+            <div class="field">
+              <label for="destination-select" data-i18n="destinationLabel">Destination</label>
+              <select id="destination-select" name="destination" required></select>
+            </div>
+
+            <fieldset class="field pref-group">
+              <legend data-i18n="preferenceLabel">Priority</legend>
+              <div class="segmented" role="radiogroup">
+                <button type="button" class="seg-btn active" data-pref="fastest" aria-pressed="true" data-i18n="prefFastest">Fastest</button>
+                <button type="button" class="seg-btn" data-pref="fewest_transfers" aria-pressed="false" data-i18n="prefTransfers">Fewest transfers</button>
+                <button type="button" class="seg-btn" data-pref="lowest_fare" aria-pressed="false" data-i18n="prefFare">Lowest fare</button>
+              </div>
+            </fieldset>
+
+            <div class="field">
+              <span class="field-caption" data-i18n="avoidLabel">Avoid lines</span>
+              <div id="avoid-lines-box" class="chip-grid"></div>
+            </div>
+
+            <label class="checkbox-row">
+              <input id="disruptions-toggle" type="checkbox" checked />
+              <span data-i18n="includeDelays">Factor in simulated delays</span>
+            </label>
+
+            <button id="plan-submit" type="submit" class="btn btn-primary" data-i18n="planButton">Plan Route</button>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="ask-heading">
+          <h2 id="ask-heading" data-i18n="askTitle">Ask Assistant</h2>
+          <form id="ask-form" class="inline-form">
+            <label for="ask-input" class="sr-only" data-i18n="askLabel">Transit question</label>
+            <input
+              id="ask-input"
+              type="text"
+              maxlength="400"
+              placeholder="Fastest route from Shivajinagar to Kothrud"
+              required
+            />
+            <button type="submit" class="btn btn-secondary" data-i18n="askButton">Ask</button>
+          </form>
+          <div id="ask-suggestions" class="suggestion-row"></div>
+          <div id="ask-output" class="assistant-output" aria-live="polite" hidden></div>
+        </section>
+
+        <section class="card" aria-labelledby="sign-heading">
+          <h2 id="sign-heading" data-i18n="signTitle">Analyze Transit Sign</h2>
+          <p class="muted" data-i18n="signDesc">Upload a route board or timetable photo (PNG/JPEG/WEBP, max 4 MB) and/or add a short hint.</p>
+          <form id="sign-form">
+            <div class="field">
+              <label for="sign-file" data-i18n="signFileLabel">Sign image (optional)</label>
+              <input id="sign-file" type="file" accept="image/png,image/jpeg,image/webp" />
+            </div>
+            <div id="sign-preview-wrap" class="sign-preview" hidden>
+              <img id="sign-preview-img" alt="Uploaded transit sign preview" />
+            </div>
+            <div class="field">
+              <label for="sign-hint" data-i18n="signHintLabel">Text hint (line, platform, station)</label>
+              <input
+                id="sign-hint"
+                type="text"
+                maxlength="400"
+                placeholder="e.g. M2 Platform 2 towards Ramwadi"
+              />
+            </div>
+            <button type="submit" class="btn btn-secondary" data-i18n="signButton">Analyze Sign</button>
+          </form>
+          <div id="sign-output" class="sign-output" aria-live="polite" hidden></div>
+        </section>
+      </aside>
+
+      <div class="main-panel">
+        <section class="card map-card" aria-labelledby="map-heading">
+          <div class="card-header">
+            <div>
+              <h2 id="map-heading" data-i18n="mapTitle">Interactive Transit Map</h2>
+              <p class="muted map-tip" data-i18n="mapTip">Click any station to alternate setting Origin and Destination.</p>
+            </div>
+            <div id="map-legend" class="legend"></div>
+          </div>
+
+          <div class="map-frame">
+            <svg
+              id="transit-map"
+              viewBox="0 0 820 500"
+              role="img"
+              aria-label="Illustrative Pune multimodal transit network map"
+            ></svg>
+            <div id="map-tooltip" class="map-tooltip" role="tooltip" hidden></div>
+          </div>
+        </section>
+
+        <section id="result-card" class="card" aria-labelledby="result-heading" aria-live="polite">
+          <div class="card-header">
+            <h2 id="result-heading" data-i18n="itineraryTitle">Suggested Itinerary</h2>
+            <span id="route-meta-pill" class="badge badge-neutral" hidden></span>
+          </div>
+          <div id="plan-error" class="error-box" hidden></div>
+          <div id="plan-empty" class="muted" data-i18n="emptyItinerary">Choose an origin and destination to calculate a multimodal route.</div>
+          <div id="plan-result" hidden>
+            <p id="plan-summary" class="summary-line"></p>
+            <div class="kpi-grid">
+              <div class="kpi">
+                <span class="kpi-value" id="kpi-duration">--</span>
+                <span class="kpi-label" data-i18n="kpiDuration">Minutes</span>
+              </div>
+              <div class="kpi">
+                <span class="kpi-value" id="kpi-fare">--</span>
+                <span class="kpi-label" data-i18n="kpiFare">Est. Fare</span>
+              </div>
+              <div class="kpi">
+                <span class="kpi-value" id="kpi-transfers">--</span>
+                <span class="kpi-label" data-i18n="kpiTransfers">Transfers</span>
+              </div>
+              <div class="kpi">
+                <span class="kpi-value" id="kpi-distance">--</span>
+                <span class="kpi-label" data-i18n="kpiDistance">Distance</span>
+              </div>
+              <div class="kpi">
+                <span class="kpi-value" id="kpi-co2">--</span>
+                <span class="kpi-label" data-i18n="kpiCo2">Est. CO2 Saved</span>
+              </div>
+            </div>
+            <div id="route-alerts" class="route-alerts" hidden></div>
+            <ol id="step-list" class="step-list"></ol>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer container">
+    <p data-i18n="footerNote">
+      Demo note: All routes, travel times, fares, and alerts are illustrative sample data for Pune and do not represent live MahaMetro or PMPML schedules.
+    </p>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

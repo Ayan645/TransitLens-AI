@@ -1,2 +1,117 @@
 # TransitLens-AI
-AI-powered urban mobility companion using Google Gemini
+
+Offline-first multimodal urban mobility assistant MVP built with FastAPI, Pydantic v2, multi-criteria Dijkstra routing, English/Hindi/Marathi (`en`/`hi`/`mr`) localization, and a zero-CDN responsive SVG web interface.
+
+> **Illustrative sample data notice:** All stations, lines, travel times, headways, fares, CO2 estimates, and service disruptions in this repository are *illustrative sample data* modeled after Pune (Metro Lines 1 & 2, PMPML corridors, and walking transfers) for offline demonstration only. They are **not** live MahaMetro or PMPML schedules or official fares.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["Offline Single-Page UI\n(HTML / CSS / JS + Interactive SVG Map)"]
+    API["FastAPI App (src/transitlens/app.py)\nSecurity Headers & Validation"]
+    NET["network.py\nMulti-criteria Dijkstra Router\n(Illustrative Pune Graph + Alerts)"]
+    AST["assistant.py\nEN / HI / MR Intent & Station Parser"]
+    VIS["vision.py\nOffline Sign Analyzer\n(Magic-Byte + Size Validation)"]
+    I18N["multilingual.py\nEN / HI / MR Templates"]
+    GEM["Optional Google Gemini Vision\n(Disabled unless opt-in flag + key)"]
+
+    UI --> API
+    API --> NET
+    API --> AST
+    API --> VIS
+    AST --> NET
+    NET --> I18N
+    AST --> I18N
+    VIS --> NET
+    VIS -. "TRANSITLENS_ENABLE_GEMINI=1\n+ GEMINI_API_KEY" .-> GEM
+```
+
+## Key Features
+
+- **Zero paid API calls by default:** Runs 100% offline with deterministic sample data and zero external CDN assets.
+- **Multi-criteria Dijkstra routing:** Optimizes over the expanded `(station, current_line, has_boarded)` state graph for:
+  - `fastest` (total ride + transfer wait + simulated delay time)
+  - `fewest_transfers` (number of line changes, then time)
+  - `lowest_fare` (INR fare with per-boarding base fare + segment fare)
+- **Line avoidance & disruption overlays:** Toggle simulated delays on/off or avoid specific lines (`M1`, `M2`, `101`, `202`, `303`).
+- **Multilingual support (`en`, `hi`, `mr`):** Localized station names, route summaries, step-by-step directions, alerts, assistant prompts, and UI labels in English, Hindi, and Marathi.
+- **Natural-language assistant (`POST /api/v1/ask`):** Handles EN/HI/MR route queries, station aliases (`SPPU`, `Vanaz`, `Viman Nagar`), reversed word order (`to X from Y`), alert queries, and station listings.
+- **Safe sign/timetable analyzer (`POST /api/v1/analyze-sign`):** Strictly validates MIME type (`image/png`, `image/jpeg`, `image/webp`), file magic bytes, and size (max 4 MB). Extracts dimensions, line codes, stations, platform, and direction hints offline; optionally invokes Google Gemini Vision when explicitly opted in, with timeout and graceful fallback.
+- **Interactive offline SVG map:** Highlights active paths, dims non-active edges, marks disrupted corridors with dashed strokes, supports keyboard/mouse station selection, and displays origin/destination badges (`A`/`B`).
+
+## Quickstart
+
+### Local Python
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+uvicorn transitlens.app:app --reload
+```
+
+Open `http://127.0.0.1:8000` in your browser. Interactive OpenAPI docs are available at `http://127.0.0.1:8000/docs`.
+
+### Docker
+
+```bash
+docker build -t transitlens-ai .
+docker run --rm -p 8000:8000 transitlens-ai
+```
+
+### Optional Gemini Vision Configuration
+
+Gemini Vision is **off by default** and makes zero external calls unless **both** environment variables are set (see [.env.example](.env.example)):
+
+```bash
+export TRANSITLENS_ENABLE_GEMINI=1
+export GEMINI_API_KEY="your-api-key"
+export GEMINI_MODEL="gemini-2.0-flash"  # optional
+export GEMINI_TIMEOUT_SECONDS=8         # optional
+```
+
+## API Endpoints
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/health` | Service status, version, offline/Gemini flag, supported languages |
+| `GET` | `/` | Offline single-page web UI with interactive SVG map |
+| `GET` | `/api/v1/stations?lang=en&include_disruptions=true` | Localized stations, lines, and map edges |
+| `GET` | `/api/v1/alerts?lang=en` | Active simulated disruption alerts |
+| `POST` | `/api/v1/plan` | Multi-criteria Dijkstra trip plan (`origin`, `destination`, `preference`, `language`, `avoid_lines`, `include_disruptions`) |
+| `POST` | `/api/v1/ask` | Natural-language EN/HI/MR query parsing and itinerary delegation |
+| `POST` | `/api/v1/analyze-sign` | Multipart image upload and/or text hint analysis with strict validation |
+
+## Testing
+
+```bash
+pytest -v
+```
+
+The test suite covers Dijkstra objective correctness and invariants, disruption overlays, line avoidance, unknown/same-station/unreachable edge cases, EN/HI/MR localization, natural-language intent parsing, sign upload MIME/magic-byte/size validation, disabled-by-default Gemini gating, Gemini fallback handling, and FastAPI endpoint/UI checks.
+
+## Project Structure
+
+```text
+src/transitlens/
+  app.py           # FastAPI endpoints, security headers, static serving
+  models.py        # Pydantic v2 schemas
+  network.py       # Illustrative Pune transit graph & multi-criteria Dijkstra
+  multilingual.py  # EN / HI / MR localization dictionary
+  assistant.py     # Natural-language query parser (EN / HI / MR)
+  vision.py        # Offline-first sign validator/parser + optional Gemini adapter
+  static/          # Zero-CDN HTML/CSS/JS frontend with SVG map
+tests/
+  test_api.py
+  test_assistant.py
+  test_network.py
+  test_vision.py
+```
+
+## Roadmap
+
+- Live GTFS / GTFS-RT ingestion adapter for real MahaMetro and PMPML feeds.
+- Browser camera capture and accessibility announcements (screen-reader turn-by-turn mode).
+- Optional on-device OCR backend (Tesseract/ONNX) as a zero-cost step between hint parsing and cloud vision.
+- Departure-time scheduling (`leave_at` / `arrive_by`) with headway-aware timetables.
