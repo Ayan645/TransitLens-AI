@@ -19,6 +19,12 @@ env/
 *.pem
 *.key
 
+# Local SQLite persistence
+data/
+*.db
+*.db-wal
+*.db-shm
+
 # OS / editors
 .DS_Store
 .vscode/

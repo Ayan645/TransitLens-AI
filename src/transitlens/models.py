@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 Language = Literal["en", "hi", "mr"]
 Preference = Literal["fastest", "fewest_transfers", "lowest_fare"]
@@ -287,4 +287,101 @@ class HealthResponse(BaseModel):
     offline_mode: bool
     gemini_enabled: bool
     sample_data: bool = True
+    network_source: str = "illustrative_pune"
     supported_languages: list[Language]
+
+
+class DelayEventCreate(BaseModel):
+    """Payload to record an observed or simulated line delay event."""
+
+    line_id: str = Field(min_length=1, max_length=40)
+    source_station: str | None = Field(default=None, max_length=80)
+    target_station: str | None = Field(default=None, max_length=80)
+    delay_min: int = Field(ge=0, le=180)
+    severity: Severity = "minor"
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=240)]
+    source: Literal["user_report", "simulated", "gtfs_rt"] = "user_report"
+
+
+class DelayEventRecord(BaseModel):
+    """Persisted delay event stored in SQLite."""
+
+    id: int
+    line_id: str
+    source_station: str | None = None
+    target_station: str | None = None
+    delay_min: int
+    severity: Severity
+    reason: str
+    source: str
+    recorded_at: str
+
+
+class LineDelaySummary(BaseModel):
+    """Aggregated delay statistics per transit line."""
+
+    line_id: str
+    event_count: int
+    avg_delay_min: float
+    max_delay_min: int
+    latest_recorded_at: str
+
+
+class DelayHistoryResponse(BaseModel):
+    """Delay event log and per-line aggregates."""
+
+    events: list[DelayEventRecord]
+    summaries: list[LineDelaySummary]
+
+
+class TripHistoryRecord(BaseModel):
+    """Persisted route planning record stored in SQLite."""
+
+    id: int
+    origin_id: str
+    origin_name: str
+    destination_id: str
+    destination_name: str
+    preference: Preference
+    language: Language
+    total_duration_min: int
+    total_fare_inr: int
+    transfers: int
+    created_at: str
+
+
+class TripHistoryResponse(BaseModel):
+    """Recent trip plan history response."""
+
+    trips: list[TripHistoryRecord]
+    total_count: int
+
+
+class ClearHistoryResponse(BaseModel):
+    """Result of clearing persisted trip history."""
+
+    deleted: int
+
+
+class GtfsImportResponse(BaseModel):
+    """Summary of an imported GTFS-lite ZIP feed."""
+
+    activated: bool
+    feed_name: str
+    station_count: int
+    line_count: int
+    edge_count: int
+    skipped_rows: int
+    sample_stations: list[str]
+    sample_lines: list[str]
+    warnings: list[str] = Field(default_factory=list)
+
+
+class NetworkStatusResponse(BaseModel):
+    """Current active transit network metadata."""
+
+    network_source: str
+    sample_data: bool
+    station_count: int
+    line_count: int
+    edge_count: int
