@@ -8,7 +8,8 @@ not live MahaMetro or PMPML schedules or official fares.
 from __future__ import annotations
 
 import heapq
-from dataclasses import dataclass
+import threading
+from dataclasses import dataclass, field
 
 from transitlens.models import (
     AlertsResponse,
@@ -367,30 +368,43 @@ _SEGMENTS: list[tuple[str, str, str, int, float, int]] = [
     ("pune_station", "camp", WALK_LINE_ID, 14, 1.1, 0),
 ]
 
-ADJACENCY: dict[str, list[Edge]] = {sid: [] for sid in STATIONS}
+def build_adjacency(
+    stations: dict[str, Station],
+    lines: dict[str, TransitLine],
+    segments: list[tuple[str, str, str, int, float, int]],
+) -> dict[str, list[Edge]]:
+    """Expand undirected corridor segments into bidirectional adjacency lists."""
+    adjacency: dict[str, list[Edge]] = {sid: [] for sid in stations}
+    for u, v, line_id, dur, dist, fare in segments:
+        if u not in stations or v not in stations or line_id not in lines:
+            continue
+        mode: Mode = lines[line_id].mode
+        adjacency[u].append(
+            Edge(
+                source=u,
+                target=v,
+                line_id=line_id,
+                mode=mode,
+                duration_min=dur,
+                distance_km=dist,
+                fare_inr=fare,
+            )
+        )
+        adjacency[v].append(
+            Edge(
+                source=v,
+                target=u,
+                line_id=line_id,
+                mode=mode,
+                duration_min=dur,
+                distance_km=dist,
+                fare_inr=fare,
+            )
+        )
+    return adjacency
 
-for _u, _v, _line_id, _dur, _dist, _fare in _SEGMENTS:
-    _mode: Mode = LINES[_line_id].mode
-    fwd = Edge(
-        source=_u,
-        target=_v,
-        line_id=_line_id,
-        mode=_mode,
-        duration_min=_dur,
-        distance_km=_dist,
-        fare_inr=_fare,
-    )
-    rev = Edge(
-        source=_v,
-        target=_u,
-        line_id=_line_id,
-        mode=_mode,
-        duration_min=_dur,
-        distance_km=_dist,
-        fare_inr=_fare,
-    )
-    ADJACENCY[_u].append(fwd)
-    ADJACENCY[_v].append(rev)
+
+ADJACENCY: dict[str, list[Edge]] = build_adjacency(STATIONS, LINES, _SEGMENTS)
 
 # Simulated live disruption overlays (illustrative sample data)
 ALERTS: list[DisruptionAlert] = [
@@ -451,19 +465,65 @@ ALERTS: list[DisruptionAlert] = [
 ]
 
 
+@dataclass
+class TransitNetwork:
+    """In-memory transit graph + metadata (either illustrative Pune or imported GTFS-lite)."""
+
+    stations: dict[str, Station]
+    lines: dict[str, TransitLine]
+    segments: list[tuple[str, str, str, int, float, int]]
+    adjacency: dict[str, list[Edge]]
+    alerts: list[DisruptionAlert] = field(default_factory=list)
+    source_name: str = "illustrative_pune"
+    sample_data: bool = True
+
+
+DEFAULT_NETWORK = TransitNetwork(
+    stations=STATIONS,
+    lines=LINES,
+    segments=_SEGMENTS,
+    adjacency=ADJACENCY,
+    alerts=ALERTS,
+    source_name="illustrative_pune",
+    sample_data=True,
+)
+_NETWORK_LOCK = threading.RLock()
+_ACTIVE_NETWORK: TransitNetwork = DEFAULT_NETWORK
+
+
+def get_active_network() -> TransitNetwork:
+    """Return the currently active transit network."""
+    with _NETWORK_LOCK:
+        return _ACTIVE_NETWORK
+
+
+def set_active_network(network: TransitNetwork) -> TransitNetwork:
+    """Activate an imported transit network for API routing and catalog queries."""
+    global _ACTIVE_NETWORK
+    with _NETWORK_LOCK:
+        _ACTIVE_NETWORK = network
+        return _ACTIVE_NETWORK
+
+
+def reset_active_network() -> TransitNetwork:
+    """Restore the built-in illustrative Pune transit network."""
+    return set_active_network(DEFAULT_NETWORK)
+
+
 def _normalize_token(value: str) -> str:
     return " ".join(value.strip().lower().replace("_", " ").replace("-", " ").split())
 
 
-def resolve_station_id(raw: str) -> str:
+def resolve_station_id(raw: str, network: TransitNetwork | None = None) -> str:
     """Resolve a station ID, localized name, or alias to a canonical station ID."""
+    net = network or get_active_network()
     needle = _normalize_token(raw)
     if not needle:
         raise StationNotFoundError("Station name must not be empty.")
-    if raw.strip().lower() in STATIONS:
+    if raw.strip().lower() in net.stations:
         return raw.strip().lower()
 
-    for sid, station in STATIONS.items():
+    for sid, station in net.stations.items():
         candidates = {
             _normalize_token(sid),
             _normalize_token(station.names.en),
@@ -475,7 +535,7 @@ def resolve_station_id(raw: str) -> str:
             return sid
 
     if len(needle) >= 3:
-        for sid, station in STATIONS.items():
+        for sid, station in net.stations.items():
             targets = (
                 station.names.en,
                 station.names.hi,
@@ -488,16 +548,18 @@ def resolve_station_id(raw: str) -> str:
     raise StationNotFoundError(f"Unknown station: {raw!r}")
 
 
-def _normalize_avoid_lines(avoid_lines: list[str]) -> set[str]:
+def _normalize_avoid_lines(avoid_lines: list[str], network: TransitNetwork | None = None) -> set[str]:
     """Normalize valid line IDs or display codes (e.g., '101' -> 'B101', 'm1' -> 'M1')."""
+    net = network or get_active_network()
     normalized: set[str] = set()
-    code_to_id = {line.code.upper(): line_id for line_id, line in LINES.items()}
+    code_to_id = {line.code.upper(): line_id for line_id, line in net.lines.items()}
+    id_lookup = {line_id.upper(): line_id for line_id in net.lines}
     for raw in avoid_lines:
         token = raw.strip().upper()
         if not token:
             continue
-        if token in LINES:
-            normalized.add(token)
+        if token in id_lookup:
+            normalized.add(id_lookup[token])
         elif token in code_to_id:
             normalized.add(code_to_id[token])
     return normalized
@@ -533,12 +595,16 @@ def _alert_view(alert: DisruptionAlert, lang: Language) -> DisruptionAlertView:
     )
 
 
-def _edge_delay_map(include_disruptions: bool) -> dict[tuple[str, str, str], tuple[int, list[DisruptionAlert]]]:
+def _edge_delay_map(
+    include_disruptions: bool,
+    network: TransitNetwork | None = None,
+) -> dict[tuple[str, str, str], tuple[int, list[DisruptionAlert]]]:
     """Map (line_id, u, v) bidirectionally to (extra_delay_min, matching_alerts)."""
+    net = network or get_active_network()
     result: dict[tuple[str, str, str], tuple[int, list[DisruptionAlert]]] = {}
     if not include_disruptions:
         return result
-    for alert in ALERTS:
+    for alert in net.alerts:
         if not alert.active:
             continue
         for u, v in alert.affected_edges:
@@ -549,17 +615,22 @@ def _edge_delay_map(include_disruptions: bool) -> dict[tuple[str, str, str], tup
     return result
 
 
-def get_station_catalog(lang: Language = "en", include_disruptions: bool = True) -> StationCatalogResponse:
+def get_station_catalog(
+    lang: Language = "en",
+    include_disruptions: bool = True,
+    network: TransitNetwork | None = None,
+) -> StationCatalogResponse:
     """Return all stations, lines, and unique undirected edges for the UI map."""
-    delays = _edge_delay_map(include_disruptions)
+    net = network or get_active_network()
+    delays = _edge_delay_map(include_disruptions, net)
     seen: set[tuple[str, str, str]] = set()
     edge_views: list[NetworkEdgeView] = []
-    for u, v, line_id, dur, dist, _fare in _SEGMENTS:
+    for u, v, line_id, dur, dist, _fare in net.segments:
         key = (line_id, u, v)
         if key in seen:
             continue
         seen.add(key)
-        line = LINES[line_id]
+        line = net.lines[line_id]
         extra_delay = delays.get(key, (0, []))[0]
         edge_views.append(
             NetworkEdgeView(
@@ -577,7 +648,7 @@ def get_station_catalog(lang: Language = "en", include_disruptions: bool = True)
 
     return StationCatalogResponse(
         language=lang,
-        stations=[_station_view(s, lang) for s in STATIONS.values()],
+        stations=[_station_view(s, lang) for s in net.stations.values()],
         lines=[
             TransitLineView(
                 id=line.id,
@@ -589,20 +660,26 @@ def get_station_catalog(lang: Language = "en", include_disruptions: bool = True)
                 base_fare_inr=line.base_fare_inr,
                 active=line.active,
             )
-            for line in LINES.values()
+            for line in net.lines.values()
         ],
         edges=edge_views,
+        sample_data=net.sample_data,
     )
 
 
-def get_alerts(lang: Language = "en", line_ids: set[str] | None = None) -> AlertsResponse:
+def get_alerts(
+    lang: Language = "en",
+    line_ids: set[str] | None = None,
+    network: TransitNetwork | None = None,
+) -> AlertsResponse:
     """Return active simulated alerts, optionally filtered by line IDs."""
+    net = network or get_active_network()
     alerts = [
         _alert_view(a, lang)
-        for a in ALERTS
+        for a in net.alerts
         if a.active and (line_ids is None or a.line_id in line_ids)
     ]
-    return AlertsResponse(language=lang, alerts=alerts)
+    return AlertsResponse(language=lang, alerts=alerts, sample_data=net.sample_data)
 
 
 @dataclass(frozen=True)
@@ -640,13 +717,15 @@ def plan_trip(
     language: Language = "en",
     avoid_lines: list[str] | None = None,
     include_disruptions: bool = True,
+    network: TransitNetwork | None = None,
 ) -> TripPlanResponse:
     """Run multi-criteria Dijkstra over the expanded (station, line, has_boarded) state graph."""
-    origin_id = resolve_station_id(origin)
-    dest_id = resolve_station_id(destination)
-    avoided = _normalize_avoid_lines(avoid_lines or [])
-    origin_view = _station_view(STATIONS[origin_id], language)
-    dest_view = _station_view(STATIONS[dest_id], language)
+    net = network or get_active_network()
+    origin_id = resolve_station_id(origin, net)
+    dest_id = resolve_station_id(destination, net)
+    avoided = _normalize_avoid_lines(avoid_lines or [], net)
+    origin_view = _station_view(net.stations[origin_id], language)
+    dest_view = _station_view(net.stations[dest_id], language)
 
     if origin_id == dest_id:
         return TripPlanResponse(
@@ -665,9 +744,10 @@ def plan_trip(
             path_segments=[],
             active_alerts=[],
             avoided_lines=sorted(avoided),
+            sample_data=net.sample_data,
         )
 
-    delays = _edge_delay_map(include_disruptions)
+    delays = _edge_delay_map(include_disruptions, net)
 
     # State: (station_id, current_line_id_or_None, has_boarded_transit)
     State = tuple[str, str | None, bool]
@@ -693,7 +773,7 @@ def plan_trip(
 
         total_time, transfers, total_fare, dist_tenths = best_metrics[state]
 
-        for edge in ADJACENCY[station_id]:
+        for edge in net.adjacency[station_id]:
             if edge.line_id in avoided:
                 continue
 
@@ -705,7 +785,7 @@ def plan_trip(
                 transfer_inc = 0
                 is_transfer = False
             else:
-                line = LINES[edge.line_id]
+                line = net.lines[edge.line_id]
                 is_new_boarding = current_line != edge.line_id
                 is_transfer = has_boarded and is_new_boarding
                 transfer_inc = 1 if is_transfer else 0
@@ -763,9 +843,9 @@ def plan_trip(
     for idx, group in enumerate(grouped, start=1):
         first = group[0]
         last = group[-1]
-        line = LINES[first.edge.line_id]
+        line = net.lines[first.edge.line_id]
         stop_ids = [first.edge.source, *(g.edge.target for g in group)]
-        stop_names = [STATIONS[sid].names.get(language) for sid in stop_ids]
+        stop_names = [net.stations[sid].names.get(language) for sid in stop_ids]
         leg_wait = sum(g.wait_min for g in group)
         leg_delay = sum(g.delay_min for g in group)
         leg_duration = sum(g.edge.duration_min + g.delay_min for g in group)
@@ -850,7 +930,7 @@ def plan_trip(
             target=item.edge.target,
             line_id=item.edge.line_id,
             mode=item.edge.mode,
-            color=LINES[item.edge.line_id].color,
+            color=net.lines[item.edge.line_id].color,
         )
         for item in traversed
     ]
@@ -882,4 +962,5 @@ def plan_trip(
         path_segments=path_segments,
         active_alerts=[_alert_view(a, language) for a in seen_alerts.values()],
         avoided_lines=sorted(avoided),
+        sample_data=net.sample_data,
     )

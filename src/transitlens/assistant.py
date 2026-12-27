@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import re
+import threading
 
-from transitlens.models import AskResponse, Language, Preference
+from transitlens.models import AskResponse, Language, Preference, Station
 from transitlens.multilingual import pref_label, t
 from transitlens.network import (
-    STATIONS,
     RouteNotFoundError,
+    get_active_network,
     get_alerts,
     plan_trip,
 )
@@ -191,10 +192,10 @@ def _parse_preference(lowered: str) -> Preference:
     return "fastest"
 
 
-def _build_station_patterns() -> list[tuple[str, str]]:
+def _build_station_patterns(stations: dict[str, Station]) -> list[tuple[str, str]]:
     """Build (lowercase_term, station_id) sorted longest-first for greedy matching."""
     pairs: set[tuple[str, str]] = set()
-    for sid, station in STATIONS.items():
+    for sid, station in stations.items():
         terms = [
             sid.replace("_", " "),
             station.names.en,
@@ -202,23 +203,44 @@ def _build_station_patterns() -> list[tuple[str, str]]:
             station.names.mr,
             *station.aliases,
         ]
+        added_for_station = False
         for term in terms:
             cleaned = " ".join(term.strip().lower().replace("_", " ").replace("-", " ").split())
             if len(cleaned) >= 3:
                 pairs.add((cleaned, sid))
+                added_for_station = True
+        if not added_for_station:
+            fallback = " ".join(station.names.en.strip().lower().replace("_", " ").replace("-", " ").split())
+            if fallback:
+                pairs.add((fallback, sid))
     # Avoid ambiguous generic substrings overriding specific station names.
     return sorted(pairs, key=lambda item: len(item[0]), reverse=True)
 
 
-_STATION_PATTERNS = _build_station_patterns()
+_PATTERN_CACHE_LOCK = threading.RLock()
+_PATTERN_CACHE: tuple[dict[str, Station], list[tuple[str, str]]] | None = None
 
 
-def _extract_ordered_stations(query: str) -> list[tuple[int, int, str]]:
+def _get_station_patterns(stations: dict[str, Station]) -> list[tuple[str, str]]:
+    global _PATTERN_CACHE
+    with _PATTERN_CACHE_LOCK:
+        if _PATTERN_CACHE is not None and _PATTERN_CACHE[0] is stations:
+            return _PATTERN_CACHE[1]
+        patterns = _build_station_patterns(stations)
+        _PATTERN_CACHE = (stations, patterns)
+        return patterns
+
+
+def _extract_ordered_stations(
+    query: str,
+    stations: dict[str, Station] | None = None,
+) -> list[tuple[int, int, str]]:
     """Find non-overlapping station mentions ordered left-to-right."""
+    station_map = stations if stations is not None else get_active_network().stations
     normalized = " ".join(query.strip().lower().replace("_", " ").replace("-", " ").split())
     spans: list[tuple[int, int, str]] = []
 
-    for term, sid in _STATION_PATTERNS:
+    for term, sid in _get_station_patterns(station_map):
         pattern = f"{_LEFT_BOUNDARY}{re.escape(term)}{_RIGHT_BOUNDARY}"
         for match in re.finditer(pattern, normalized):
             start, end = match.span()
@@ -266,13 +288,14 @@ def answer_query(
     include_disruptions: bool = True,
 ) -> AskResponse:
     """Parse a natural-language query and delegate trip queries to Dijkstra routing."""
+    net = get_active_network()
     clean_query = query.strip()
     lang = detect_language(clean_query, language)
     lowered = clean_query.lower()
 
-    station_matches = _extract_ordered_stations(clean_query)
+    station_matches = _extract_ordered_stations(clean_query, net.stations)
     if not station_matches and any(_contains_term(lowered, term) for term in _ALERT_TERMS):
-        alerts = get_alerts(lang).alerts
+        alerts = get_alerts(lang, network=net).alerts
         return AskResponse(
             query=clean_query,
             detected_language=lang,
@@ -281,6 +304,7 @@ def answer_query(
             explanation=t(lang, "ask_alerts", count=len(alerts)),
             alerts=alerts,
             suggestions=_SAMPLE_SUGGESTIONS[lang],
+            sample_data=net.sample_data,
         )
 
     if not station_matches and any(_contains_term(lowered, term) for term in _STATION_TERMS):
@@ -289,8 +313,9 @@ def answer_query(
             detected_language=lang,
             intent="list_stations",
             confidence=0.88,
-            explanation=t(lang, "ask_stations", count=len(STATIONS)),
+            explanation=t(lang, "ask_stations", count=len(net.stations)),
             suggestions=_SAMPLE_SUGGESTIONS[lang],
+            sample_data=net.sample_data,
         )
 
     preference = _parse_preference(lowered)
@@ -304,6 +329,7 @@ def answer_query(
                 preference=preference,
                 language=lang,
                 include_disruptions=include_disruptions,
+                network=net,
             )
             return AskResponse(
                 query=clean_query,
@@ -322,6 +348,7 @@ def answer_query(
                 parsed_preference=preference,
                 plan=plan,
                 alerts=plan.active_alerts,
+                sample_data=net.sample_data,
             )
         except RouteNotFoundError as exc:
             return AskResponse(
@@ -334,10 +361,11 @@ def answer_query(
                 parsed_destination=dest_id,
                 parsed_preference=preference,
                 suggestions=_SAMPLE_SUGGESTIONS[lang],
+                sample_data=net.sample_data,
             )
 
     if dest_id and not origin_id:
-        dest_name = STATIONS[dest_id].names.get(lang)
+        dest_name = net.stations[dest_id].names.get(lang)
         return AskResponse(
             query=clean_query,
             detected_language=lang,
@@ -347,10 +375,11 @@ def answer_query(
             parsed_destination=dest_id,
             parsed_preference=preference,
             suggestions=_SAMPLE_SUGGESTIONS[lang],
+            sample_data=net.sample_data,
         )
 
     if origin_id and not dest_id:
-        origin_name = STATIONS[origin_id].names.get(lang)
+        origin_name = net.stations[origin_id].names.get(lang)
         return AskResponse(
             query=clean_query,
             detected_language=lang,
@@ -360,6 +389,7 @@ def answer_query(
             parsed_origin=origin_id,
             parsed_preference=preference,
             suggestions=_SAMPLE_SUGGESTIONS[lang],
+            sample_data=net.sample_data,
         )
 
     return AskResponse(
@@ -369,4 +399,5 @@ def answer_query(
         confidence=0.15,
         explanation=t(lang, "ask_unknown"),
         suggestions=_SAMPLE_SUGGESTIONS[lang],
+        sample_data=net.sample_data,
     )

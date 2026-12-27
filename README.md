@@ -10,7 +10,9 @@ Offline-first multimodal urban mobility assistant MVP built with FastAPI, Pydant
 flowchart LR
     UI["Offline Single-Page UI\n(HTML / CSS / JS + Interactive SVG Map)"]
     API["FastAPI App (src/transitlens/app.py)\nSecurity Headers & Validation"]
-    NET["network.py\nMulti-criteria Dijkstra Router\n(Illustrative Pune Graph + Alerts)"]
+    NET["network.py\nMulti-criteria Dijkstra Router\n(Illustrative Pune or GTFS-lite)"]
+    GTFS["gtfs.py\nGTFS-lite ZIP Importer\n(Bounded CSV + Haversine)"]
+    DB["storage.py\nSQLite WAL Store\n(Delay & Trip History)"]
     AST["assistant.py\nEN / HI / MR Intent & Station Parser"]
     VIS["vision.py\nOffline Sign Analyzer\n(Magic-Byte + Size Validation)"]
     I18N["multilingual.py\nEN / HI / MR Templates"]
@@ -18,6 +20,9 @@ flowchart LR
 
     UI --> API
     API --> NET
+    API --> GTFS
+    API --> DB
+    GTFS --> NET
     API --> AST
     API --> VIS
     AST --> NET
@@ -39,6 +44,8 @@ flowchart LR
 - **Natural-language assistant (`POST /api/v1/ask`):** Handles EN/HI/MR route queries, station aliases (`SPPU`, `Vanaz`, `Viman Nagar`), reversed word order (`to X from Y`), alert queries, and station listings.
 - **Safe sign/timetable analyzer (`POST /api/v1/analyze-sign`):** Strictly validates MIME type (`image/png`, `image/jpeg`, `image/webp`), file magic bytes, and size (max 4 MB). Extracts dimensions, line codes, stations, platform, and direction hints offline; optionally invokes Google Gemini Vision when explicitly opted in, with timeout and graceful fallback.
 - **Interactive offline SVG map:** Highlights active paths, dims non-active edges, marks disrupted corridors with dashed strokes, supports keyboard/mouse station selection, and displays origin/destination badges (`A`/`B`).
+- **GTFS-lite ZIP importer (`POST /api/v1/gtfs/import` & `POST /api/v1/gtfs/reset`):** Parses standard `stops.txt`, `routes.txt`, `trips.txt`, and `stop_times.txt` feeds with ZIP-bomb/row limits, Haversine distance calculation, post-midnight (`>= 24:00:00`) schedule support, and automatic SVG canvas projection.
+- **SQLite delay & trip history persistence (`POST/GET /api/v1/delays`, `GET/DELETE /api/v1/history`):** Thread-safe SQLite WAL store (`TRANSITLENS_DB_PATH`) tracking line delay events, per-line average/peak delay summaries, and recent trip plans.
 
 ## Quickstart
 
@@ -79,9 +86,15 @@ export GEMINI_TIMEOUT_SECONDS=8         # optional
 | `GET` | `/` | Offline single-page web UI with interactive SVG map |
 | `GET` | `/api/v1/stations?lang=en&include_disruptions=true` | Localized stations, lines, and map edges |
 | `GET` | `/api/v1/alerts?lang=en` | Active simulated disruption alerts |
-| `POST` | `/api/v1/plan` | Multi-criteria Dijkstra trip plan (`origin`, `destination`, `preference`, `language`, `avoid_lines`, `include_disruptions`) |
+| `POST` | `/api/v1/plan` | Multi-criteria Dijkstra trip plan (`origin`, `destination`, `preference`, `language`, `avoid_lines`, `include_disruptions`), persisted to SQLite history |
 | `POST` | `/api/v1/ask` | Natural-language EN/HI/MR query parsing and itinerary delegation |
 | `POST` | `/api/v1/analyze-sign` | Multipart image upload and/or text hint analysis with strict validation |
+| `POST` | `/api/v1/delays` | Record an observed or simulated line delay event into SQLite |
+| `GET` | `/api/v1/delays` | Query persisted delay events and per-line average/max delay summaries |
+| `GET` | `/api/v1/history` | List recent persisted trip plans |
+| `DELETE` | `/api/v1/history` | Clear persisted trip history |
+| `POST` | `/api/v1/gtfs/import` | Validate and optionally activate a GTFS-lite `.zip` feed (`stops.txt`, `routes.txt`, `trips.txt`, `stop_times.txt`) |
+| `POST` | `/api/v1/gtfs/reset` | Restore the default illustrative sample Pune transit network |
 
 ## Testing
 
@@ -97,21 +110,26 @@ The test suite covers Dijkstra objective correctness and invariants, disruption 
 src/transitlens/
   app.py           # FastAPI endpoints, security headers, static serving
   models.py        # Pydantic v2 schemas
-  network.py       # Illustrative Pune transit graph & multi-criteria Dijkstra
+  network.py       # Illustrative Pune transit graph, active network registry & Dijkstra
+  gtfs.py          # Bounded GTFS-lite ZIP feed parser & coordinate projector
+  storage.py       # Thread-safe SQLite WAL store for delays & trip history
   multilingual.py  # EN / HI / MR localization dictionary
   assistant.py     # Natural-language query parser (EN / HI / MR)
   vision.py        # Offline-first sign validator/parser + optional Gemini adapter
   static/          # Zero-CDN HTML/CSS/JS frontend with SVG map
 tests/
+  conftest.py
   test_api.py
   test_assistant.py
+  test_gtfs.py
   test_network.py
+  test_storage.py
   test_vision.py
 ```
 
 ## Roadmap
 
-- Live GTFS / GTFS-RT ingestion adapter for real MahaMetro and PMPML feeds.
+- Live GTFS-RT protobuf polling adapter built on top of the `gtfs.py` and `storage.py` foundation.
 - Browser camera capture and accessibility announcements (screen-reader turn-by-turn mode).
 - Optional on-device OCR backend (Tesseract/ONNX) as a zero-cost step between hint parsing and cloud vision.
 - Departure-time scheduling (`leave_at` / `arrive_by`) with headway-aware timetables.

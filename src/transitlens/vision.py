@@ -17,7 +17,7 @@ import httpx
 
 from transitlens.models import Language, SignAnalysisResponse
 from transitlens.multilingual import t
-from transitlens.network import LINES, STATIONS, get_alerts
+from transitlens.network import TransitNetwork, get_active_network, get_alerts
 
 ALLOWED_CONTENT_TYPES: frozenset[str] = frozenset(
     {"image/png", "image/jpeg", "image/webp"}
@@ -163,17 +163,28 @@ def _clean_hint(value: object, max_len: int) -> str | None:
     return cleaned[:max_len]
 
 
-def _extract_sign_entities(text: str, language: Language) -> tuple[list[str], list[str], str | None, str | None]:
+def _extract_sign_entities(
+    text: str,
+    language: Language,
+    network: TransitNetwork | None = None,
+) -> tuple[list[str], list[str], str | None, str | None]:
     """Extract lines, stations, platform, and direction hints deterministically."""
+    net = network or get_active_network()
     lowered = f" {text.lower().replace('_', ' ').replace('-', ' ')} "
 
     detected_lines: list[str] = []
     for line_id, keywords in _LINE_KEYWORDS.items():
-        if any(_contains_token(lowered, kw) for kw in keywords):
+        if line_id in net.lines and any(_contains_token(lowered, kw) for kw in keywords):
+            detected_lines.append(line_id)
+    for line_id, line in net.lines.items():
+        if line_id in detected_lines:
+            continue
+        candidates = (line_id.lower(), line.code.lower(), line.names.en.lower())
+        if any(len(c) >= 2 and _contains_token(lowered, c) for c in candidates):
             detected_lines.append(line_id)
 
     detected_stations: list[str] = []
-    for station in STATIONS.values():
+    for station in net.stations.values():
         tokens = [
             station.id.replace("_", " "),
             station.names.en,
@@ -278,11 +289,12 @@ def analyze_sign(
     elif not clean_hint:
         raise SignValidationError("Provide a transit sign image or a short text hint.", status_code=400)
 
+    net = get_active_network()
     combined_text = " ".join(
         part for part in (clean_hint, Path(safe_filename).stem if safe_filename else "") if part
     )
     detected_lines, detected_stations, platform_hint, direction_hint = _extract_sign_entities(
-        combined_text, language
+        combined_text, language, net
     )
 
     gemini_active = is_gemini_enabled()
@@ -295,8 +307,9 @@ def analyze_sign(
         if gemini_result is not None:
             source = "gemini_vision"
             raw_lines = gemini_result.get("detected_lines")
+            active_lines = net.lines
             if isinstance(raw_lines, list):
-                valid_lines = [str(item).upper() for item in raw_lines if str(item).upper() in LINES]
+                valid_lines = [str(item).upper() for item in raw_lines if str(item).upper() in active_lines]
                 if valid_lines:
                     detected_lines = list(dict.fromkeys([*detected_lines, *valid_lines]))
             raw_stations = gemini_result.get("detected_stations")
@@ -315,7 +328,7 @@ def analyze_sign(
             warnings.append(t(language, "sign_fallback_warning"))
 
     active_alerts = (
-        get_alerts(language, line_ids=set(detected_lines)).alerts
+        get_alerts(language, line_ids=set(detected_lines), network=net).alerts
         if detected_lines
         else []
     )
@@ -354,4 +367,5 @@ def analyze_sign(
         advisory=advisory,
         active_alerts=active_alerts,
         warnings=warnings,
+        sample_data=net.sample_data,
     )
