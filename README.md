@@ -40,7 +40,8 @@ flowchart LR
   - `fewest_transfers` (number of line changes, then time)
   - `lowest_fare` (INR fare with per-boarding base fare + segment fare)
 - **Line avoidance & disruption overlays:** Toggle simulated delays on/off or avoid specific lines (`M1`, `M2`, `101`, `202`, `303`).
-- **Multilingual support (`en`, `hi`, `mr`):** Localized station names, route summaries, step-by-step directions, alerts, assistant prompts, and UI labels in English, Hindi, and Marathi.
+- **Multilingual support (`en`, `hi`, `mr`):** Localized station names, route summaries, step-by-step directions, alerts, assistant prompts, `aria-label`s, and UI labels in English, Hindi, and Marathi.
+- **Turn-by-turn accessibility & offline voice guidance:** Skip-to-main-content link, ARIA radiogroup keyboard navigation, polite screen-reader route/step announcer (`#sr-announcer`), step-by-step stepper controls (`Prev step` / `Next step`), and browser Web Speech API synthesis (`en-IN` / `hi-IN` / `mr-IN`) with per-step playback and graceful fallback when `speechSynthesis` is unavailable.
 - **Natural-language assistant (`POST /api/v1/ask`):** Handles EN/HI/MR route queries, station aliases (`SPPU`, `Vanaz`, `Viman Nagar`), reversed word order (`to X from Y`), alert queries, and station listings.
 - **Safe sign/timetable analyzer (`POST /api/v1/analyze-sign`):** Strictly validates MIME type (`image/png`, `image/jpeg`, `image/webp`), file magic bytes, and size (max 4 MB). Extracts dimensions, line codes, stations, platform, and direction hints offline; optionally invokes Google Gemini Vision when explicitly opted in, with timeout and graceful fallback.
 - **Interactive offline SVG map:** Highlights active paths, dims non-active edges, marks disrupted corridors with dashed strokes, supports keyboard/mouse station selection, and displays origin/destination badges (`A`/`B`).
@@ -100,9 +101,11 @@ export GEMINI_TIMEOUT_SECONDS=8         # optional
 
 ```bash
 pytest -v
+node --check src/transitlens/static/app.js
+node --test tests/test_frontend_ui.mjs
 ```
 
-The test suite covers Dijkstra objective correctness and invariants, disruption overlays, line avoidance, unknown/same-station/unreachable edge cases, EN/HI/MR localization, natural-language intent parsing, sign upload MIME/magic-byte/size validation, disabled-by-default Gemini gating, Gemini fallback handling, and FastAPI endpoint/UI checks.
+The test suite covers Dijkstra objective correctness and invariants, disruption overlays, line avoidance, unknown/same-station/unreachable edge cases, EN/HI/MR localization, natural-language intent parsing, sign upload MIME/magic-byte/size validation, disabled-by-default Gemini gating, Gemini fallback handling, GTFS-lite import/projection, SQLite delay/trip persistence, FastAPI endpoint/UI accessibility & live `uvicorn` `/health` smoke checks, and GitHub Actions CI (including a `docker build` + `/health` container smoke job).
 
 ## Project Structure
 
@@ -119,8 +122,10 @@ src/transitlens/
   static/          # Zero-CDN HTML/CSS/JS frontend with SVG map
 tests/
   conftest.py
+  test_accessibility.py
   test_api.py
   test_assistant.py
+  test_frontend_ui.mjs
   test_gtfs.py
   test_network.py
   test_storage.py
@@ -130,6 +135,6 @@ tests/
 ## Roadmap
 
 - Live GTFS-RT protobuf polling adapter built on top of the `gtfs.py` and `storage.py` foundation.
-- Browser camera capture and accessibility announcements (screen-reader turn-by-turn mode).
+- Browser camera capture for live transit sign scanning.
 - Optional on-device OCR backend (Tesseract/ONNX) as a zero-cost step between hint parsing and cloud vision.
 - Departure-time scheduling (`leave_at` / `arrive_by`) with headway-aware timetables.

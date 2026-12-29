@@ -2,8 +2,20 @@
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
+const TTS_LOCALE_MAP = {
+  en: "en-IN",
+  hi: "hi-IN",
+  mr: "mr-IN",
+};
+
 const UI_TEXT = {
   en: {
+    pageTitle: "TransitLens-AI — Pune Urban Mobility MVP",
+    skipToContent: "Skip to main content",
+    langSelectorLabel: "Language selector",
+    mapAriaLabel: "Illustrative Pune multimodal transit network map",
+    signPreviewAlt: "Uploaded transit sign preview",
+    guidanceToolbarLabel: "Turn-by-turn voice guidance",
     subtitle: "Offline-first multimodal transit assistant (Pune sample network)",
     offlineBadge: "Offline Mode",
     geminiBadge: "Gemini Vision Active",
@@ -59,8 +71,26 @@ const UI_TEXT = {
     stopsLabel: "Stops",
     waitLabel: "wait",
     delayLabel: "delay",
+    speakRoute: "Speak Route",
+    stopSpeech: "Stop Voice",
+    speakStep: "Speak",
+    prevStep: "Prev step",
+    nextStep: "Next step",
+    stepCounterTemplate: "Step {current} of {total}",
+    stepAnnounceTemplate: "Step {current} of {total}: {instruction}",
+    ttsSpeaking: "Reading itinerary aloud...",
+    ttsUnavailable: "Browser speech synthesis is unavailable; use screen-reader step navigation below.",
+    ttsStopped: "Voice guidance stopped.",
+    routeReadyAnnouncement: "Route updated: {summary}",
+    languageChangedAnnouncement: "Interface language switched to English.",
   },
   hi: {
+    pageTitle: "TransitLens-AI — पुणे शहरी परिवहन सहायक MVP",
+    skipToContent: "मुख्य सामग्री पर जाएं",
+    langSelectorLabel: "भाषा चुनें",
+    mapAriaLabel: "पुणे मल्टीमॉडल ट्रांज़िट नेटवर्क का नमूना मानचित्र",
+    signPreviewAlt: "अपलोड किया गया ट्रांज़िट साइन पूर्वावलोकन",
+    guidanceToolbarLabel: "क्रमवार ध्वनि मार्गदर्शन",
     subtitle: "ऑफ़लाइन-प्रथम मल्टीमॉडल ट्रांज़िट सहायक (पुणे नमूना नेटवर्क)",
     offlineBadge: "ऑफ़लाइन मोड",
     geminiBadge: "Gemini Vision सक्रिय",
@@ -116,8 +146,26 @@ const UI_TEXT = {
     stopsLabel: "स्टॉप",
     waitLabel: "प्रतीक्षा",
     delayLabel: "देरी",
+    speakRoute: "मार्ग सुनें",
+    stopSpeech: "आवाज़ रोकें",
+    speakStep: "सुनें",
+    prevStep: "पिछला चरण",
+    nextStep: "अगला चरण",
+    stepCounterTemplate: "चरण {current} / {total}",
+    stepAnnounceTemplate: "चरण {current} / {total}: {instruction}",
+    ttsSpeaking: "यात्रा विवरण पढ़ा जा रहा है...",
+    ttsUnavailable: "ब्राउज़र में वॉइस आउटपुट उपलब्ध नहीं है; नीचे स्क्रीन-रीडर चरण नेविगेशन का उपयोग करें।",
+    ttsStopped: "ध्वनि मार्गदर्शन रोका गया।",
+    routeReadyAnnouncement: "मार्ग तैयार है: {summary}",
+    languageChangedAnnouncement: "इंटरफ़ेस भाषा हिंदी में बदल दी गई है।",
   },
   mr: {
+    pageTitle: "TransitLens-AI — पुणे शहरी प्रवास सहाय्यक MVP",
+    skipToContent: "मुख्य मजकुरावर जा",
+    langSelectorLabel: "भाषा निवडा",
+    mapAriaLabel: "पुणे मल्टीमॉडल ट्रान्झिट नेटवर्कचा नमुना नकाशा",
+    signPreviewAlt: "अपलोड केलेल्या दिशाफलकाचे पूर्वावलोकन",
+    guidanceToolbarLabel: "टप्प्याटप्प्याने आवाज मार्गदर्शन",
     subtitle: "ऑफलाइन-प्रथम मल्टीमॉडल प्रवास सहाय्यक (पुणे नमुना नेटवर्क)",
     offlineBadge: "ऑफलाइन मोड",
     geminiBadge: "Gemini Vision सक्रिय",
@@ -173,6 +221,18 @@ const UI_TEXT = {
     stopsLabel: "थांबे",
     waitLabel: "प्रतीक्षा",
     delayLabel: "विलंब",
+    speakRoute: "मार्ग ऐका",
+    stopSpeech: "आवाज थांबवा",
+    speakStep: "ऐका",
+    prevStep: "मागील टप्पा",
+    nextStep: "पुढील टप्पा",
+    stepCounterTemplate: "टप्पा {current} / {total}",
+    stepAnnounceTemplate: "टप्पा {current} / {total}: {instruction}",
+    ttsSpeaking: "प्रवासाचा तपशील वाचून दाखवत आहे...",
+    ttsUnavailable: "ब्राउझरमध्ये आवाज वाचन उपलब्ध नाही; खालील स्क्रीन-रीडर टप्पा नियंत्रण वापरा.",
+    ttsStopped: "आवाज मार्गदर्शन थांबवले आहे.",
+    routeReadyAnnouncement: "मार्ग अद्ययावत झाला: {summary}",
+    languageChangedAnnouncement: "भाषा मराठीवर बदलली आहे.",
   },
 };
 
@@ -184,13 +244,17 @@ const state = {
   catalog: null,
   alerts: [],
   activePlan: null,
+  activeStepIndex: 0,
+  isSpeaking: false,
+  speechToken: 0,
   avoidLines: new Set(),
   clickTargetsOrigin: true,
   previewUrl: null,
   geminiEnabled: false,
 };
 
-const els = {
+const els = typeof document !== "undefined" ? {
+  srAnnouncer: document.getElementById("sr-announcer"),
   modeBadge: document.getElementById("mode-badge"),
   alertBanner: document.getElementById("alert-banner"),
   alertList: document.getElementById("alert-list"),
@@ -225,8 +289,14 @@ const els = {
   kpiDistance: document.getElementById("kpi-distance"),
   kpiCo2: document.getElementById("kpi-co2"),
   routeAlerts: document.getElementById("route-alerts"),
+  guidanceToolbar: document.getElementById("guidance-toolbar"),
+  ttsToggleBtn: document.getElementById("tts-toggle-btn"),
+  ttsStatus: document.getElementById("tts-status"),
+  stepPrevBtn: document.getElementById("step-prev-btn"),
+  stepNextBtn: document.getElementById("step-next-btn"),
+  stepCounter: document.getElementById("step-counter"),
   stepList: document.getElementById("step-list"),
-};
+} : {};
 
 function clearNode(node) {
   while (node.firstChild) {
@@ -249,9 +319,176 @@ function svgEl(tag, attrs = {}) {
   return node;
 }
 
+function formatTemplate(template, vars) {
+  return String(template).replace(/\{(\w+)\}/g, (_, key) =>
+    Object.prototype.hasOwnProperty.call(vars, key) ? String(vars[key]) : ""
+  );
+}
+
+function clampStepIndex(index, totalSteps) {
+  if (!Number.isFinite(totalSteps) || totalSteps <= 0) return 0;
+  return Math.max(0, Math.min(Math.trunc(index), totalSteps - 1));
+}
+
+function selectPreferredVoice(voices, lang) {
+  if (!Array.isArray(voices) || !voices.length) return null;
+  const targetLocale = (TTS_LOCALE_MAP[lang] || "en-IN").toLowerCase();
+  const baseLang = (lang || "en").toLowerCase();
+  const exact = voices.find((v) => String(v.lang || "").toLowerCase() === targetLocale);
+  if (exact) return exact;
+  const prefix = voices.find((v) => String(v.lang || "").toLowerCase().startsWith(baseLang));
+  return prefix || null;
+}
+
+function buildItinerarySpeechText(plan, lang) {
+  if (!plan) return "";
+  const dict = UI_TEXT[lang] || UI_TEXT.en;
+  const parts = [plan.summary];
+  const steps = Array.isArray(plan.steps) ? plan.steps : [];
+  steps.forEach((step, idx) => {
+    parts.push(
+      formatTemplate(dict.stepAnnounceTemplate, {
+        current: idx + 1,
+        total: steps.length,
+        instruction: step.instruction,
+      })
+    );
+  });
+  return parts.join(" ");
+}
+
+function announceToScreenReader(message) {
+  if (!els.srAnnouncer || !message) return;
+  els.srAnnouncer.textContent = "";
+  window.setTimeout(() => {
+    els.srAnnouncer.textContent = message;
+  }, 20);
+}
+
+function stopSpeech(announce = false) {
+  state.speechToken += 1;
+  const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
+  if (synth && typeof synth.cancel === "function") {
+    synth.cancel();
+  }
+  state.isSpeaking = false;
+  updateTtsControls();
+  if (announce && els.ttsStatus) {
+    const dict = UI_TEXT[state.lang] || UI_TEXT.en;
+    els.ttsStatus.textContent = dict.ttsStopped;
+    els.ttsStatus.hidden = false;
+  }
+}
+
+function speakText(text) {
+  const dict = UI_TEXT[state.lang] || UI_TEXT.en;
+  const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
+  if (!synth || typeof SpeechSynthesisUtterance === "undefined") {
+    state.isSpeaking = false;
+    updateTtsControls();
+    if (els.ttsStatus) {
+      els.ttsStatus.textContent = dict.ttsUnavailable;
+      els.ttsStatus.hidden = false;
+    }
+    announceToScreenReader(text);
+    return false;
+  }
+
+  state.speechToken += 1;
+  const myToken = state.speechToken;
+  synth.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = TTS_LOCALE_MAP[state.lang] || "en-IN";
+  const voices = typeof synth.getVoices === "function" ? synth.getVoices() : [];
+  const preferredVoice = selectPreferredVoice(voices, state.lang);
+  if (preferredVoice) {
+    utterance.voice = preferredVoice;
+  }
+
+  utterance.onend = () => {
+    if (state.speechToken !== myToken) return;
+    state.isSpeaking = false;
+    updateTtsControls();
+    if (els.ttsStatus) els.ttsStatus.hidden = true;
+  };
+  utterance.onerror = () => {
+    if (state.speechToken !== myToken) return;
+    state.isSpeaking = false;
+    updateTtsControls();
+    if (els.ttsStatus) els.ttsStatus.hidden = true;
+  };
+
+  state.isSpeaking = true;
+  updateTtsControls();
+  if (els.ttsStatus) {
+    els.ttsStatus.textContent = dict.ttsSpeaking;
+    els.ttsStatus.hidden = false;
+  }
+  synth.speak(utterance);
+  return true;
+}
+
+function updateTtsControls() {
+  if (!els.ttsToggleBtn) return;
+  const dict = UI_TEXT[state.lang] || UI_TEXT.en;
+  els.ttsToggleBtn.textContent = state.isSpeaking ? dict.stopSpeech : dict.speakRoute;
+  els.ttsToggleBtn.setAttribute("aria-pressed", String(state.isSpeaking));
+  const hasPlan = Boolean(state.activePlan);
+  els.ttsToggleBtn.disabled = !hasPlan;
+}
+
+function updateStepNavigation(announceStep = false) {
+  const dict = UI_TEXT[state.lang] || UI_TEXT.en;
+  const steps = state.activePlan && Array.isArray(state.activePlan.steps) ? state.activePlan.steps : [];
+  const total = steps.length;
+
+  if (!els.guidanceToolbar) return;
+  els.guidanceToolbar.hidden = !state.activePlan;
+  if (!total) {
+    if (els.stepPrevBtn) els.stepPrevBtn.disabled = true;
+    if (els.stepNextBtn) els.stepNextBtn.disabled = true;
+    if (els.stepCounter) els.stepCounter.textContent = "";
+    return;
+  }
+
+  state.activeStepIndex = clampStepIndex(state.activeStepIndex, total);
+  els.stepPrevBtn.disabled = state.activeStepIndex <= 0;
+  els.stepNextBtn.disabled = state.activeStepIndex >= total - 1;
+  els.stepCounter.textContent = formatTemplate(dict.stepCounterTemplate, {
+    current: state.activeStepIndex + 1,
+    total,
+  });
+
+  const items = els.stepList.querySelectorAll(".step-item");
+  items.forEach((item, idx) => {
+    const active = idx === state.activeStepIndex;
+    item.classList.toggle("is-active", active);
+    if (active) {
+      item.setAttribute("aria-current", "step");
+      if (announceStep && typeof item.scrollIntoView === "function") {
+        item.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    } else {
+      item.removeAttribute("aria-current");
+    }
+  });
+
+  if (announceStep) {
+    const currentStep = steps[state.activeStepIndex];
+    announceToScreenReader(
+      formatTemplate(dict.stepAnnounceTemplate, {
+        current: state.activeStepIndex + 1,
+        total,
+        instruction: currentStep.instruction,
+      })
+    );
+  }
+}
+
 function applyLocale() {
   const dict = UI_TEXT[state.lang] || UI_TEXT.en;
   document.documentElement.lang = state.lang;
+  if (dict.pageTitle) document.title = dict.pageTitle;
 
   for (const node of document.querySelectorAll("[data-i18n]")) {
     const key = node.getAttribute("data-i18n");
@@ -261,12 +498,22 @@ function applyLocale() {
     const key = node.getAttribute("data-i18n-title");
     if (dict[key]) node.title = dict[key];
   }
+  for (const node of document.querySelectorAll("[data-i18n-aria-label]")) {
+    const key = node.getAttribute("data-i18n-aria-label");
+    if (dict[key]) node.setAttribute("aria-label", dict[key]);
+  }
+  for (const node of document.querySelectorAll("[data-i18n-alt]")) {
+    const key = node.getAttribute("data-i18n-alt");
+    if (dict[key]) node.setAttribute("alt", dict[key]);
+  }
 
   els.askInput.placeholder = dict.askPlaceholder;
   els.signHint.placeholder = dict.signHintPlaceholder;
   els.modeBadge.textContent = state.geminiEnabled ? dict.geminiBadge : dict.offlineBadge;
   els.modeBadge.className = state.geminiEnabled ? "badge badge-gemini" : "badge badge-offline";
   els.toggleAlertsBtn.textContent = els.alertList.hidden ? dict.showDetails : dict.hideDetails;
+  updateTtsControls();
+  updateStepNavigation(false);
 
   clearNode(els.askSuggestions);
   for (const sample of dict.suggestions) {
@@ -558,7 +805,10 @@ function renderMap() {
 
 function renderPlan(plan) {
   const dict = UI_TEXT[state.lang] || UI_TEXT.en;
+  stopSpeech(false);
+  if (els.ttsStatus) els.ttsStatus.hidden = true;
   state.activePlan = plan;
+  state.activeStepIndex = 0;
   els.planError.hidden = true;
   els.planEmpty.hidden = true;
   els.planResult.hidden = false;
@@ -585,7 +835,7 @@ function renderPlan(plan) {
   }
 
   clearNode(els.stepList);
-  for (const step of plan.steps) {
+  plan.steps.forEach((step, idx) => {
     const li = el("li", "step-item");
     const pill = el("span", "line-pill", step.line_code || step.mode.toUpperCase());
     pill.style.backgroundColor = step.line_color || "#475569";
@@ -598,20 +848,49 @@ function renderPlan(plan) {
     if (step.delay_min > 0) metaParts.push(`${dict.delayLabel}: +${step.delay_min} min`);
     body.appendChild(el("div", "step-stops", metaParts.join(" • ")));
 
-    li.append(pill, body);
-    els.stepList.appendChild(li);
-  }
+    const speakStepBtn = el("button", "step-speak-btn", dict.speakStep);
+    speakStepBtn.type = "button";
+    speakStepBtn.setAttribute(
+      "aria-label",
+      formatTemplate(dict.stepAnnounceTemplate, {
+        current: idx + 1,
+        total: plan.steps.length,
+        instruction: step.instruction,
+      })
+    );
+    speakStepBtn.addEventListener("click", () => {
+      state.activeStepIndex = idx;
+      updateStepNavigation(false);
+      speakText(
+        formatTemplate(dict.stepAnnounceTemplate, {
+          current: idx + 1,
+          total: plan.steps.length,
+          instruction: step.instruction,
+        })
+      );
+    });
 
+    li.append(pill, body, speakStepBtn);
+    els.stepList.appendChild(li);
+  });
+
+  updateTtsControls();
+  updateStepNavigation(false);
+  announceToScreenReader(formatTemplate(dict.routeReadyAnnouncement, { summary: plan.summary }));
   renderMap();
 }
 
 function showPlanError(message) {
+  stopSpeech(false);
   state.activePlan = null;
+  state.activeStepIndex = 0;
   els.planEmpty.hidden = true;
   els.planResult.hidden = true;
   els.routeMetaPill.hidden = true;
   els.planError.textContent = message;
   els.planError.hidden = false;
+  updateTtsControls();
+  updateStepNavigation(false);
   renderMap();
 }
 
@@ -659,7 +938,8 @@ async function submitAsk() {
         for (const b of document.querySelectorAll(".seg-btn")) {
           const active = b.getAttribute("data-pref") === state.preference;
           b.classList.toggle("active", active);
-          b.setAttribute("aria-pressed", String(active));
+          b.setAttribute("aria-checked", String(active));
+          b.setAttribute("tabindex", active ? "0" : "-1");
         }
       }
       renderPlan(data.plan);
@@ -725,6 +1005,7 @@ async function submitSign() {
 function wireEvents() {
   for (const btn of document.querySelectorAll(".lang-btn")) {
     btn.addEventListener("click", async () => {
+      stopSpeech(false);
       state.lang = btn.getAttribute("data-lang");
       for (const b of document.querySelectorAll(".lang-btn")) {
         const active = b === btn;
@@ -732,6 +1013,8 @@ function wireEvents() {
         b.setAttribute("aria-pressed", String(active));
       }
       applyLocale();
+      const dict = UI_TEXT[state.lang] || UI_TEXT.en;
+      announceToScreenReader(dict.languageChangedAnnouncement);
       await loadNetworkAndAlerts();
       if (state.activePlan) {
         await submitPlan();
@@ -739,15 +1022,57 @@ function wireEvents() {
     });
   }
 
-  for (const btn of document.querySelectorAll(".seg-btn")) {
-    btn.addEventListener("click", () => {
-      state.preference = btn.getAttribute("data-pref");
-      for (const b of document.querySelectorAll(".seg-btn")) {
-        const active = b === btn;
-        b.classList.toggle("active", active);
-        b.setAttribute("aria-pressed", String(active));
+  const prefBtns = Array.from(document.querySelectorAll(".seg-btn"));
+  const selectPrefButton = (btn) => {
+    state.preference = btn.getAttribute("data-pref");
+    for (const b of prefBtns) {
+      const active = b === btn;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-checked", String(active));
+      b.setAttribute("tabindex", active ? "0" : "-1");
+    }
+    if (state.activePlan) submitPlan();
+  };
+
+  prefBtns.forEach((btn, idx) => {
+    btn.addEventListener("click", () => selectPrefButton(btn));
+    btn.addEventListener("keydown", (ev) => {
+      if (ev.key === "ArrowRight" || ev.key === "ArrowDown") {
+        ev.preventDefault();
+        const nextBtn = prefBtns[(idx + 1) % prefBtns.length];
+        nextBtn.focus();
+        selectPrefButton(nextBtn);
+      } else if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        const prevBtn = prefBtns[(idx - 1 + prefBtns.length) % prefBtns.length];
+        prevBtn.focus();
+        selectPrefButton(prevBtn);
       }
-      if (state.activePlan) submitPlan();
+    });
+  });
+
+  if (els.ttsToggleBtn) {
+    els.ttsToggleBtn.addEventListener("click", () => {
+      if (!state.activePlan) return;
+      if (state.isSpeaking) {
+        stopSpeech(true);
+      } else {
+        speakText(buildItinerarySpeechText(state.activePlan, state.lang));
+      }
+    });
+  }
+
+  if (els.stepPrevBtn) {
+    els.stepPrevBtn.addEventListener("click", () => {
+      state.activeStepIndex -= 1;
+      updateStepNavigation(true);
+    });
+  }
+
+  if (els.stepNextBtn) {
+    els.stepNextBtn.addEventListener("click", () => {
+      state.activeStepIndex += 1;
+      updateStepNavigation(true);
     });
   }
 
@@ -808,4 +1133,17 @@ async function init() {
   await submitPlan();
 }
 
-init();
+if (typeof document !== "undefined" && typeof window !== "undefined") {
+  init();
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    TTS_LOCALE_MAP,
+    UI_TEXT,
+    buildItinerarySpeechText,
+    clampStepIndex,
+    formatTemplate,
+    selectPreferredVoice,
+  };
+}
