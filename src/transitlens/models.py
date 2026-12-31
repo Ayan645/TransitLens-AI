@@ -103,7 +103,7 @@ class Edge(BaseModel):
 
 
 class NetworkEdgeView(BaseModel):
-    """Undirected edge summary for rendering the interactive SVG transit map."""
+    """One map corridor. A null reverse duration means service runs only from source to target."""
 
     source: str
     target: str
@@ -112,6 +112,7 @@ class NetworkEdgeView(BaseModel):
     mode: Mode
     color: str
     duration_min: int
+    reverse_duration_min: int | None = Field(default=None, gt=0)
     distance_km: float
     disrupted: bool = False
 

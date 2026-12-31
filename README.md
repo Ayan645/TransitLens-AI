@@ -97,6 +97,14 @@ export GEMINI_TIMEOUT_SECONDS=8         # optional
 | `POST` | `/api/v1/gtfs/import` | Validate and optionally activate a GTFS-lite `.zip` feed (`stops.txt`, `routes.txt`, `trips.txt`, `stop_times.txt`) |
 | `POST` | `/api/v1/gtfs/reset` | Restore the default illustrative sample Pune transit network |
 
+### Direction of travel in GTFS-lite feeds
+
+The importer follows each trip’s `stop_sequence`. If a feed only lists A → B, the planner cannot use that segment to go from B to A. A return trip needs a matching service or another path. The built-in Pune sample still uses two-way corridors.
+
+- The import response counts distinct **directed** segments per line in `edge_count`. Repeated trips keep the fastest observed time in each direction independently.
+- `GET /api/v1/stations` returns one map edge per line and stop pair. `duration_min` is the time from `source` to `target`. `reverse_duration_min` gives the return time, or `null` for a one-way segment marked with an arrow.
+- These times estimate travel on the network. The planner does not check service calendars or whether departures connect at a particular time.
+
 ## Testing
 
 ```bash
