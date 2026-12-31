@@ -47,6 +47,7 @@ const UI_TEXT = {
     signButton: "Analyze Sign",
     mapTitle: "Interactive Transit Map",
     mapTip: "Click any station to alternate setting Origin and Destination.",
+    oneWay: "One-way service",
     itineraryTitle: "Suggested Itinerary",
     emptyItinerary: "Choose an origin and destination to calculate a multimodal route.",
     kpiDuration: "Minutes",
@@ -122,6 +123,7 @@ const UI_TEXT = {
     signButton: "विश्लेषण करें",
     mapTitle: "इंटरैक्टिव ट्रांज़िट मानचित्र",
     mapTip: "प्रस्थान और गंतव्य बदलने के लिए किसी भी स्टेशन पर क्लिक करें।",
+    oneWay: "एकतरफ़ा सेवा",
     itineraryTitle: "सुझाई गई यात्रा",
     emptyItinerary: "मार्ग देखने के लिए प्रस्थान और गंतव्य चुनें।",
     kpiDuration: "मिनट",
@@ -197,6 +199,7 @@ const UI_TEXT = {
     signButton: "विश्लेषण करा",
     mapTitle: "इंटरअ‍ॅक्टिव्ह ट्रान्झिट नकाशा",
     mapTip: "सुरुवात व गंतव्य निवडण्यासाठी कोणत्याही स्थानकावर क्लिक करा.",
+    oneWay: "एकेरी सेवा",
     itineraryTitle: "सुचवलेला मार्ग",
     emptyItinerary: "मार्ग पाहण्यासाठी सुरुवातीचे व गंतव्य स्थानक निवडा.",
     kpiDuration: "मिनिटे",
@@ -563,10 +566,20 @@ async function loadNetworkAndAlerts() {
   }
 }
 
+function selectEndpoints(catalog, origin, destination) {
+  const ids = new Set(catalog.stations.map((s) => s.id));
+  if (ids.has(origin) && ids.has(destination)) return [origin, destination];
+  if (catalog.sample_data) return ["shivajinagar", "kothrud"];
+  // Start with a real segment in its served direction, even if the first stop is a terminus.
+  const first = catalog.edges[0];
+  return first ? [first.source, first.target] : ["", ""];
+}
+
 function renderControls() {
   if (!state.catalog) return;
-  const prevOrigin = els.originSelect.value || "shivajinagar";
-  const prevDest = els.destinationSelect.value || "kothrud";
+  const [origin, destination] = selectEndpoints(
+    state.catalog, els.originSelect.value, els.destinationSelect.value
+  );
 
   clearNode(els.originSelect);
   clearNode(els.destinationSelect);
@@ -578,8 +591,8 @@ function renderControls() {
     els.originSelect.appendChild(optA);
     els.destinationSelect.appendChild(optB);
   }
-  els.originSelect.value = prevOrigin;
-  els.destinationSelect.value = prevDest;
+  els.originSelect.value = origin;
+  els.destinationSelect.value = destination;
 
   clearNode(els.avoidLinesBox);
   clearNode(els.mapLegend);
@@ -612,6 +625,9 @@ function renderControls() {
     chip.append(cb, dot, el("span", "", line.code));
     els.avoidLinesBox.appendChild(chip);
   }
+  if (state.catalog.edges.some((edge) => edge.reverse_duration_min === null)) {
+    els.mapLegend.appendChild(el("span", "legend-item", "→ " + UI_TEXT[state.lang].oneWay));
+  }
 }
 
 function renderAlerts() {
@@ -639,6 +655,11 @@ function offsetParallelEdge(a, b, lineIndex) {
   const nx = (-dy / len) * shift;
   const ny = (dx / len) * shift;
   return { x1: a.x + nx, y1: a.y + ny, x2: b.x + nx, y2: b.y + ny };
+}
+
+function oneWayArrowTransform({ x1, y1, x2, y2 }) {
+  const angle = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+  return `translate(${(x1 + x2) / 2} ${(y1 + y2) / 2}) rotate(${angle})`;
 }
 
 function renderMap() {
@@ -711,6 +732,21 @@ function renderMap() {
           class: "map-edge-active",
         })
       );
+    }
+
+    if (edge.reverse_duration_min === null) {
+      const arrow = svgEl("path", {
+        d: "M -6 -7 L 5 0 L -6 7",
+        transform: oneWayArrowTransform(coords),
+        fill: "none",
+        stroke: edge.color,
+        "stroke-width": 3.5,
+        class: hasRoute && !isActive ? "map-edge dimmed" : "map-edge",
+      });
+      const title = svgEl("title");
+      title.textContent = `${edge.line_code} · ${a.name} → ${b.name}`;
+      arrow.appendChild(title);
+      (isActive ? activeGroup : baseGroup).appendChild(arrow);
     }
   }
 
@@ -889,6 +925,7 @@ function showPlanError(message) {
   els.routeMetaPill.hidden = true;
   els.planError.textContent = message;
   els.planError.hidden = false;
+  announceToScreenReader(message);
   updateTtsControls();
   updateStepNavigation(false);
   renderMap();
@@ -943,6 +980,10 @@ async function submitAsk() {
         }
       }
       renderPlan(data.plan);
+    } else if (data.intent === "plan_trip" && data.parsed_origin && data.parsed_destination) {
+      els.originSelect.value = data.parsed_origin;
+      els.destinationSelect.value = data.parsed_destination;
+      showPlanError(data.explanation);
     } else if (data.alerts && data.alerts.length) {
       const list = el("ul", "kv-list");
       for (const a of data.alerts) {
@@ -1016,7 +1057,7 @@ function wireEvents() {
       const dict = UI_TEXT[state.lang] || UI_TEXT.en;
       announceToScreenReader(dict.languageChangedAnnouncement);
       await loadNetworkAndAlerts();
-      if (state.activePlan) {
+      if (state.activePlan || !els.planError.hidden) {
         await submitPlan();
       }
     });
@@ -1144,6 +1185,8 @@ if (typeof module !== "undefined" && module.exports) {
     buildItinerarySpeechText,
     clampStepIndex,
     formatTemplate,
+    oneWayArrowTransform,
+    selectEndpoints,
     selectPreferredVoice,
   };
 }

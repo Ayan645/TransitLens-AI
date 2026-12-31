@@ -329,7 +329,7 @@ def parse_gtfs_lite_zip(
             _StopTimeEntry(stop_id=stop_id, sequence=sequence, arrival_sec=arr, departure_sec=dep)
         )
 
-    # 5. Build undirected segments & station-line memberships
+    # 5. Keep the fastest observation per route and ordered stop pair.
     best_segment: dict[tuple[str, str, str], tuple[int, float, int]] = {}
     station_lines: dict[str, set[str]] = defaultdict(set)
     warned_non_increasing_times = False
@@ -346,7 +346,7 @@ def parse_gtfs_lite_zip(
                 continue
             station_lines[prev_stop.stop_id].add(route_id)
             station_lines[next_stop.stop_id].add(route_id)
-            u, v = sorted((prev_stop.stop_id, next_stop.stop_id))
+            u, v = prev_stop.stop_id, next_stop.stop_id
             u_raw, v_raw = raw_stops[u], raw_stops[v]
             dist_km = max(0.1, round(_haversine_km(u_raw.lat, u_raw.lon, v_raw.lat, v_raw.lon), 1))
 
@@ -399,7 +399,7 @@ def parse_gtfs_lite_zip(
         (u, v, line_id, dur, dist, fare)
         for (u, v, line_id), (dur, dist, fare) in sorted(best_segment.items())
     ]
-    adjacency = build_adjacency(stations, lines, segments)
+    adjacency = build_adjacency(stations, lines, segments, bidirectional=False)
     network = TransitNetwork(
         stations=stations,
         lines=lines,

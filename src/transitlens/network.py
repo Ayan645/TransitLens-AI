@@ -18,7 +18,6 @@ from transitlens.models import (
     Edge,
     Language,
     LocalizedText,
-    Mode,
     NetworkEdgeView,
     PathSegment,
     Preference,
@@ -372,35 +371,27 @@ def build_adjacency(
     stations: dict[str, Station],
     lines: dict[str, TransitLine],
     segments: list[tuple[str, str, str, int, float, int]],
+    *,
+    bidirectional: bool = True,
 ) -> dict[str, list[Edge]]:
-    """Expand undirected corridor segments into bidirectional adjacency lists."""
+    """Only synthesize reverse edges for explicitly two-way corridors like the Pune sample."""
     adjacency: dict[str, list[Edge]] = {sid: [] for sid in stations}
     for u, v, line_id, dur, dist, fare in segments:
         if u not in stations or v not in stations or line_id not in lines:
             continue
-        mode: Mode = lines[line_id].mode
-        adjacency[u].append(
-            Edge(
-                source=u,
-                target=v,
-                line_id=line_id,
-                mode=mode,
-                duration_min=dur,
-                distance_km=dist,
-                fare_inr=fare,
+        directions = ((u, v), (v, u)) if bidirectional else ((u, v),)
+        for source, target in directions:
+            adjacency[source].append(
+                Edge(
+                    source=source,
+                    target=target,
+                    line_id=line_id,
+                    mode=lines[line_id].mode,
+                    duration_min=dur,
+                    distance_km=dist,
+                    fare_inr=fare,
+                )
             )
-        )
-        adjacency[v].append(
-            Edge(
-                source=v,
-                target=u,
-                line_id=line_id,
-                mode=mode,
-                duration_min=dur,
-                distance_km=dist,
-                fare_inr=fare,
-            )
-        )
     return adjacency
 
 
@@ -620,18 +611,27 @@ def get_station_catalog(
     include_disruptions: bool = True,
     network: TransitNetwork | None = None,
 ) -> StationCatalogResponse:
-    """Return all stations, lines, and unique undirected edges for the UI map."""
+    """Draw each corridor once per line, preserving both travel times when available."""
     net = network or get_active_network()
     delays = _edge_delay_map(include_disruptions, net)
+    durations = {
+        (edge.line_id, edge.source, edge.target): edge.duration_min
+        for outgoing in net.adjacency.values()
+        for edge in outgoing
+    }
     seen: set[tuple[str, str, str]] = set()
     edge_views: list[NetworkEdgeView] = []
     for u, v, line_id, dur, dist, _fare in net.segments:
         key = (line_id, u, v)
-        if key in seen:
+        reverse = (line_id, v, u)
+        if key in seen or reverse in seen:
             continue
         seen.add(key)
         line = net.lines[line_id]
         extra_delay = delays.get(key, (0, []))[0]
+        reverse_duration = durations.get(reverse)
+        if reverse_duration is not None:
+            reverse_duration += delays.get(reverse, (0, []))[0]
         edge_views.append(
             NetworkEdgeView(
                 source=u,
@@ -641,6 +641,7 @@ def get_station_catalog(
                 mode=line.mode,
                 color=line.color,
                 duration_min=dur + extra_delay,
+                reverse_duration_min=reverse_duration,
                 distance_km=dist,
                 disrupted=extra_delay > 0,
             )
@@ -818,7 +819,12 @@ def plan_trip(
 
     if goal_state is None:
         raise RouteNotFoundError(
-            t(language, "ask_no_route", origin=origin_view.name, destination=dest_view.name)
+            t(
+                language,
+                "ask_no_route" if avoided else "no_service",
+                origin=origin_view.name,
+                destination=dest_view.name,
+            )
         )
 
     # Reconstruct traversed edges from origin to destination.

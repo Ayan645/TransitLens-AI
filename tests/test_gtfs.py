@@ -15,7 +15,7 @@ from transitlens.gtfs import (
     GtfsValidationError,
     parse_gtfs_lite_zip,
 )
-from transitlens.network import get_active_network, plan_trip, reset_active_network
+from transitlens.network import get_active_network, get_station_catalog, plan_trip, reset_active_network
 
 
 def _build_gtfs_zip(files: dict[str, str], *, compress_type: int = zipfile.ZIP_DEFLATED) -> bytes:
@@ -79,6 +79,78 @@ def test_parse_gtfs_lite_zip_and_route_planning() -> None:
     assert plan.transfers == 1
     assert plan.total_duration_min == 26
     assert plan.sample_data is False
+
+
+def test_gtfs_one_way_service_reaches_terminal_but_has_no_return() -> None:
+    client = TestClient(app)
+    payload = _build_gtfs_zip(_sample_gtfs_files())
+    response = client.post(
+        "/api/v1/gtfs/import",
+        files={"feed": ("one-way.zip", payload, "application/zip")},
+        data={"activate": "true"},
+    )
+    assert response.status_code == 200
+    edges = client.get("/api/v1/stations").json()["edges"]
+    assert {(e["source"], e["target"]) for e in edges} == {("s1", "s2"), ("s2", "s3")}
+    assert all(e["reverse_duration_min"] is None for e in edges)
+
+    forward = client.post("/api/v1/plan", json={"origin": "s1", "destination": "s3"})
+    assert forward.json()["path_station_ids"] == ["s1", "s2", "s3"]
+    for language in ("en", "hi", "mr"):
+        reverse = client.post(
+            "/api/v1/plan", json={"origin": "s3", "destination": "s1", "language": language}
+        )
+        assert reverse.status_code == 404
+        assert "Gamma Park" in reverse.json()["detail"]
+        assert "Alpha Terminal" in reverse.json()["detail"]
+
+    ask = client.post("/api/v1/ask", json={"query": "Gamma Park to Alpha Terminal"})
+    assert ask.status_code == 200
+    assert ask.json()["intent"] == "plan_trip"
+    assert ask.json()["plan"] is None
+    assert "No route from Gamma Park to Alpha Terminal" in ask.json()["explanation"]
+
+
+def test_gtfs_keeps_fastest_observation_separately_in_each_direction() -> None:
+    files = _sample_gtfs_files()
+    files["feed/trips.txt"] += "RETURN,R_METRO\nSLOW,R_METRO\n"
+    # Both CSV order and lexical stop ID order disagree with the return trip.
+    files["feed/stop_times.txt"] += (
+        "RETURN,09:17:00,09:17:00,S1,2\n"
+        "RETURN,09:00:00,09:00:00,S2,1\n"
+        "SLOW,10:00:00,10:00:00,S1,1\n"
+        "SLOW,10:25:00,10:25:00,S2,2\n"
+    )
+    network, summary = parse_gtfs_lite_zip(_build_gtfs_zip(files))
+    assert summary.edge_count == 3
+    assert plan_trip("s1", "s2", network=network).total_duration_min == 8
+    assert plan_trip("s2", "s1", network=network).total_duration_min == 17
+    edges = get_station_catalog(network=network).edges
+    assert len(edges) == 2
+    metro = next(e for e in edges if e.line_id == "R_METRO")
+    assert (metro.source, metro.target) == ("s1", "s2")
+    assert (metro.duration_min, metro.reverse_duration_min) == (8, 17)
+
+
+def test_gtfs_loop_takes_the_long_way_back_instead_of_inventing_a_shortcut() -> None:
+    files = _sample_gtfs_files()
+    files["feed/trips.txt"] += "LOOP,R_BUS\n"
+    files["feed/stop_times.txt"] += (
+        "LOOP,09:20:00,09:20:00,S3,1\n"
+        "LOOP,09:25:00,09:25:00,S1,2\n"
+    )
+    network, _ = parse_gtfs_lite_zip(_build_gtfs_zip(files))
+    assert plan_trip("s3", "s1", network=network).total_duration_min == 5
+    for pref in ("fastest", "fewest_transfers", "lowest_fare"):
+        plan = plan_trip("s1", "s3", preference=pref, network=network)
+        assert plan.path_station_ids == ["s1", "s2", "s3"]
+        assert plan.total_duration_min == 26
+
+
+def test_sample_corridors_still_support_both_directions_with_delays() -> None:
+    catalog = get_station_catalog()
+    assert all(edge.reverse_duration_min == edge.duration_min for edge in catalog.edges)
+    assert plan_trip("bopodi", "pcmc").total_duration_min == plan_trip("pcmc", "bopodi").total_duration_min
 
 
 def test_parse_gtfs_rejects_missing_files_and_bad_zip() -> None:

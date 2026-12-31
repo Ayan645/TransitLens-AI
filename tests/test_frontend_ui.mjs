@@ -15,6 +15,8 @@ const {
   buildItinerarySpeechText,
   clampStepIndex,
   formatTemplate,
+  oneWayArrowTransform,
+  selectEndpoints,
   selectPreferredVoice,
 } = require(path.join(repoRoot, "src/transitlens/static/app.js"));
 
@@ -118,4 +120,27 @@ test("clampStepIndex and formatTemplate handle edge cases cleanly", () => {
   assert.equal(clampStepIndex(99, 3), 2);
   assert.equal(clampStepIndex(2, 0), 0);
   assert.equal(formatTemplate("Step {current} of {total}", { current: 2, total: 4 }), "Step 2 of 4");
+});
+
+test("imported networks start on a served segment and preserve explicit selections", () => {
+  const catalog = {
+    sample_data: false,
+    stations: [{ id: "a" }, { id: "b" }, { id: "c" }],
+    edges: [{ source: "c", target: "b", reverse_duration_min: null }],
+  };
+  assert.deepEqual(selectEndpoints(catalog, "", ""), ["c", "b"]);
+  assert.deepEqual(selectEndpoints(catalog, "shivajinagar", "kothrud"), ["c", "b"]);
+  assert.deepEqual(selectEndpoints(catalog, "b", "c"), ["b", "c"]);
+  assert.deepEqual(selectEndpoints(catalog, "a", "a"), ["a", "a"]);
+});
+
+test("Pune keeps its original default journey", () => {
+  const sample = { sample_data: true, stations: [{ id: "shivajinagar" }, { id: "kothrud" }] };
+  assert.deepEqual(selectEndpoints(sample, "", ""), ["shivajinagar", "kothrud"]);
+});
+
+test("one-way arrows sit at the midpoint and point toward the target", () => {
+  assert.equal(oneWayArrowTransform({ x1: 10, y1: 15, x2: 30, y2: 15 }), "translate(20 15) rotate(0)");
+  assert.equal(oneWayArrowTransform({ x1: 30, y1: 15, x2: 10, y2: 15 }), "translate(20 15) rotate(180)");
+  assert.equal(oneWayArrowTransform({ x1: 10, y1: 35, x2: 10, y2: 15 }), "translate(10 25) rotate(-90)");
 });
