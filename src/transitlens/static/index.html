@@ -116,8 +116,20 @@
           <form id="sign-form">
             <div class="field">
               <label for="sign-file" data-i18n="signFileLabel">Sign image (optional)</label>
-              <input id="sign-file" type="file" accept="image/png,image/jpeg,image/webp" />
+              <input id="sign-file" type="file" accept="image/png,image/jpeg,image/webp" capture="environment" />
+              <div class="camera-actions">
+                <button id="camera-open-btn" type="button" class="btn-outline" aria-expanded="false" data-i18n="cameraOpenBtn">Use Camera</button>
+                <button id="sign-clear-btn" type="button" class="btn-outline" hidden data-i18n="clearImageBtn">Clear image</button>
+              </div>
             </div>
+            <div id="camera-panel" class="camera-panel" hidden>
+              <video id="camera-video" class="camera-video" autoplay playsinline muted aria-label="Live transit sign camera preview" data-i18n-aria-label="cameraVideoAriaLabel"></video>
+              <div class="camera-panel-actions">
+                <button id="camera-capture-btn" type="button" class="btn btn-primary" data-i18n="cameraCaptureBtn">Capture Photo</button>
+                <button id="camera-stop-btn" type="button" class="btn-outline" data-i18n="cameraStopBtn">Close Camera</button>
+              </div>
+            </div>
+            <p id="camera-status" class="muted camera-status" aria-live="polite" hidden></p>
             <div id="sign-preview-wrap" class="sign-preview" hidden>
               <img id="sign-preview-img" alt="Uploaded transit sign preview" data-i18n-alt="signPreviewAlt" />
             </div>

@@ -34,6 +34,16 @@ def test_root_html_accessibility_landmarks_and_csp_hygiene() -> None:
     assert 'id="tts-toggle-btn"' in html
     assert 'id="step-prev-btn"' in html
     assert 'id="step-next-btn"' in html
+    assert 'id="sign-file"' in html and 'capture="environment"' in html
+    assert 'id="camera-open-btn"' in html
+    assert 'id="camera-capture-btn"' in html
+    assert 'id="camera-stop-btn"' in html
+    assert 'id="camera-video"' in html
+    assert 'id="sign-clear-btn"' in html
+    assert client.get("/static/app.js").status_code == 200
+    css_res = client.get("/static/styles.css")
+    assert css_res.status_code == 200
+    assert "[hidden]" in css_res.text and "display: none" in css_res.text
     # Strict CSP compatibility: no inline style attributes or inline JS handlers.
     assert " style=" not in html
     assert "onclick=" not in html.lower()

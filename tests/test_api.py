@@ -44,6 +44,7 @@ def test_root_html_and_static_assets_have_security_headers() -> None:
     assert res.headers["x-content-type-options"] == "nosniff"
     assert res.headers["x-frame-options"] == "DENY"
     assert "default-src 'self'" in res.headers["content-security-policy"]
+    assert "media-src 'self' blob:" in res.headers["content-security-policy"]
     assert "'unsafe-inline'" not in res.headers["content-security-policy"]
 
     assert client.get("/static/styles.css").status_code == 200

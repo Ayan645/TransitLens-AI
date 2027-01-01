@@ -84,6 +84,21 @@ const UI_TEXT = {
     ttsStopped: "Voice guidance stopped.",
     routeReadyAnnouncement: "Route updated: {summary}",
     languageChangedAnnouncement: "Interface language switched to English.",
+    cameraOpenBtn: "Use Camera",
+    cameraCaptureBtn: "Capture Photo",
+    cameraStopBtn: "Close Camera",
+    clearImageBtn: "Clear image",
+    cameraVideoAriaLabel: "Live transit sign camera preview",
+    cameraReadyStatus: "Camera active. Frame the transit sign and choose Capture Photo.",
+    cameraCapturedStatus: "Photo captured from camera and ready to analyze.",
+    cameraUnsupported: "Live camera capture is unavailable in this browser; upload a sign photo instead.",
+    cameraInsecureContext: "Camera access requires HTTPS or localhost; upload a sign photo instead.",
+    cameraPermissionDenied: "Camera permission was denied; allow camera access or upload a photo.",
+    cameraNotFound: "No camera device was detected; upload a sign photo instead.",
+    cameraStartFailed: "Unable to start camera preview; upload a sign photo instead.",
+    cameraCaptureFailed: "Camera frame is not ready yet; wait a moment and try again.",
+    unsupportedImageError: "Unsupported image type. Use PNG, JPEG, or WEBP.",
+    imageTooLargeError: "Image exceeds the 4 MB limit. Choose a smaller photo or capture again.",
   },
   hi: {
     pageTitle: "TransitLens-AI — पुणे शहरी परिवहन सहायक MVP",
@@ -160,6 +175,21 @@ const UI_TEXT = {
     ttsStopped: "ध्वनि मार्गदर्शन रोका गया।",
     routeReadyAnnouncement: "मार्ग तैयार है: {summary}",
     languageChangedAnnouncement: "इंटरफ़ेस भाषा हिंदी में बदल दी गई है।",
+    cameraOpenBtn: "कैमरा खोलें",
+    cameraCaptureBtn: "फ़ोटो खींचें",
+    cameraStopBtn: "कैमरा बंद करें",
+    clearImageBtn: "छवि हटाएं",
+    cameraVideoAriaLabel: "ट्रांज़िट साइन लाइव कैमरा पूर्वावलोकन",
+    cameraReadyStatus: "कैमरा सक्रिय है। साइन बोर्ड को फ़्रेम में लाएं और फ़ोटो खींचें चुनें।",
+    cameraCapturedStatus: "कैमरे से फ़ोटो ली गई है और विश्लेषण के लिए तैयार है।",
+    cameraUnsupported: "इस ब्राउज़र में लाइव कैमरा उपलब्ध नहीं है; कृपया फ़ोटो अपलोड करें।",
+    cameraInsecureContext: "कैमरा उपयोग के लिए HTTPS या localhost आवश्यक है; कृपया फ़ोटो अपलोड करें।",
+    cameraPermissionDenied: "कैमरा अनुमति अस्वीकार की गई; अनुमति दें या फ़ोटो अपलोड करें।",
+    cameraNotFound: "कोई कैमरा डिवाइस नहीं मिला; कृपया फ़ोटो अपलोड करें।",
+    cameraStartFailed: "कैमरा शुरू नहीं हो सका; कृपया फ़ोटो अपलोड करें।",
+    cameraCaptureFailed: "कैमरा फ़्रेम अभी तैयार नहीं है; कृपया क्षण भर रुककर फिर प्रयास करें।",
+    unsupportedImageError: "असमर्थित छवि प्रारूप। कृपया PNG, JPEG या WEBP चुनें।",
+    imageTooLargeError: "छवि 4 MB सीमा से बड़ी है। कृपया छोटी फ़ोटो चुनें या फिर से खींचें।",
   },
   mr: {
     pageTitle: "TransitLens-AI — पुणे शहरी प्रवास सहाय्यक MVP",
@@ -236,10 +266,69 @@ const UI_TEXT = {
     ttsStopped: "आवाज मार्गदर्शन थांबवले आहे.",
     routeReadyAnnouncement: "मार्ग अद्ययावत झाला: {summary}",
     languageChangedAnnouncement: "भाषा मराठीवर बदलली आहे.",
+    cameraOpenBtn: "कॅमेरा वापरा",
+    cameraCaptureBtn: "फोटो घ्या",
+    cameraStopBtn: "कॅमेरा बंद करा",
+    clearImageBtn: "फोटो काढा",
+    cameraVideoAriaLabel: "दिशाफलक थेट कॅमेरा पूर्वावलोकन",
+    cameraReadyStatus: "कॅमेरा सुरू आहे. दिशाफलक फ्रेममध्ये आणा आणि फोटो घ्या निवडा.",
+    cameraCapturedStatus: "कॅमेऱ्यातून फोटो घेतला आहे आणि विश्लेषणासाठी तयार आहे.",
+    cameraUnsupported: "या ब्राउझरमध्ये थेट कॅमेरा उपलब्ध नाही; कृपया फोटो अपलोड करा.",
+    cameraInsecureContext: "कॅमेरा वापरण्यासाठी HTTPS किंवा localhost आवश्यक आहे; कृपया फोटो अपलोड करा.",
+    cameraPermissionDenied: "कॅमेरा परवानगी नाकारली आहे; परवानगी द्या किंवा फोटो अपलोड करा.",
+    cameraNotFound: "कॅमेरा आढळला नाही; कृपया फोटो अपलोड करा.",
+    cameraStartFailed: "कॅमेरा सुरू होऊ शकला नाही; कृपया फोटो अपलोड करा.",
+    cameraCaptureFailed: "कॅमेरा फ्रेम अद्याप तयार नाही; थोडा वेळ थांबून पुन्हा प्रयत्न करा.",
+    unsupportedImageError: "असमर्थित फोटो प्रकार. कृपया PNG, JPEG किंवा WEBP वापरा.",
+    imageTooLargeError: "फोटो 4 MB मर्यादेपेक्षा मोठा आहे. लहान फोटो निवडा किंवा पुन्हा घ्या.",
   },
 };
 
 const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+const MAX_SIGN_IMAGE_BYTES = 4 * 1024 * 1024;
+
+function getCameraCapability(env = {}) {
+  const isSecureContext = Object.prototype.hasOwnProperty.call(env, "isSecureContext")
+    ? env.isSecureContext
+    : (typeof window !== "undefined" ? window.isSecureContext : true);
+  if (isSecureContext === false) {
+    return { supported: false, reason: "insecure_context" };
+  }
+  const mediaDevices = Object.prototype.hasOwnProperty.call(env, "mediaDevices")
+    ? env.mediaDevices
+    : (typeof navigator !== "undefined" ? navigator.mediaDevices : null);
+  if (!mediaDevices || typeof mediaDevices.getUserMedia !== "function") {
+    return { supported: false, reason: "unsupported" };
+  }
+  return { supported: true, reason: "ok" };
+}
+
+function computeCaptureDimensions(videoWidth, videoHeight, maxDimension = 1600) {
+  if (!Number.isFinite(videoWidth) || !Number.isFinite(videoHeight) || videoWidth <= 0 || videoHeight <= 0) {
+    return { width: 0, height: 0 };
+  }
+  const limit = Number.isFinite(maxDimension) && maxDimension > 0 ? maxDimension : 1600;
+  const longest = Math.max(videoWidth, videoHeight);
+  const scale = longest > limit ? limit / longest : 1;
+  return {
+    width: Math.max(1, Math.round(videoWidth * scale)),
+    height: Math.max(1, Math.round(videoHeight * scale)),
+  };
+}
+
+function resolveSelectedSignFile(inputFiles, capturedFile, allowedTypes = ALLOWED_IMAGE_TYPES, maxBytes = MAX_SIGN_IMAGE_BYTES) {
+  const file = capturedFile || (inputFiles && inputFiles[0]) || null;
+  if (!file) {
+    return { file: null, valid: true, errorKey: null };
+  }
+  if (!allowedTypes.has(file.type)) {
+    return { file: null, valid: false, errorKey: "unsupportedImageError" };
+  }
+  if (typeof file.size === "number" && file.size > maxBytes) {
+    return { file: null, valid: false, errorKey: "imageTooLargeError" };
+  }
+  return { file, valid: true, errorKey: null };
+}
 
 const state = {
   lang: "en",
@@ -253,6 +342,9 @@ const state = {
   avoidLines: new Set(),
   clickTargetsOrigin: true,
   previewUrl: null,
+  capturedSignFile: null,
+  cameraStream: null,
+  cameraStatusKey: "",
   geminiEnabled: false,
 };
 
@@ -274,6 +366,13 @@ const els = typeof document !== "undefined" ? {
   askOutput: document.getElementById("ask-output"),
   signForm: document.getElementById("sign-form"),
   signFile: document.getElementById("sign-file"),
+  cameraOpenBtn: document.getElementById("camera-open-btn"),
+  signClearBtn: document.getElementById("sign-clear-btn"),
+  cameraPanel: document.getElementById("camera-panel"),
+  cameraVideo: document.getElementById("camera-video"),
+  cameraCaptureBtn: document.getElementById("camera-capture-btn"),
+  cameraStopBtn: document.getElementById("camera-stop-btn"),
+  cameraStatus: document.getElementById("camera-status"),
   signHint: document.getElementById("sign-hint"),
   signPreviewWrap: document.getElementById("sign-preview-wrap"),
   signPreviewImg: document.getElementById("sign-preview-img"),
@@ -515,6 +614,9 @@ function applyLocale() {
   els.modeBadge.textContent = state.geminiEnabled ? dict.geminiBadge : dict.offlineBadge;
   els.modeBadge.className = state.geminiEnabled ? "badge badge-gemini" : "badge badge-offline";
   els.toggleAlertsBtn.textContent = els.alertList.hidden ? dict.showDetails : dict.hideDetails;
+  if (els.cameraStatus && state.cameraStatusKey) {
+    els.cameraStatus.textContent = dict[state.cameraStatusKey] || "";
+  }
   updateTtsControls();
   updateStepNavigation(false);
 
@@ -998,18 +1100,145 @@ async function submitAsk() {
   }
 }
 
+function setCameraStatus(statusKey, announce = false) {
+  state.cameraStatusKey = statusKey || "";
+  if (!els.cameraStatus) return;
+  const dict = UI_TEXT[state.lang] || UI_TEXT.en;
+  const msg = statusKey ? (dict[statusKey] || "") : "";
+  els.cameraStatus.textContent = msg;
+  els.cameraStatus.hidden = !msg;
+  if (announce && msg) announceToScreenReader(msg);
+}
+
+function showSignPreview(blobOrFile) {
+  if (state.previewUrl) {
+    URL.revokeObjectURL(state.previewUrl);
+    state.previewUrl = null;
+  }
+  state.previewUrl = URL.createObjectURL(blobOrFile);
+  els.signPreviewImg.src = state.previewUrl;
+  els.signPreviewWrap.hidden = false;
+  if (els.signClearBtn) els.signClearBtn.hidden = false;
+}
+
+function clearSignSelection() {
+  if (state.previewUrl) {
+    URL.revokeObjectURL(state.previewUrl);
+    state.previewUrl = null;
+  }
+  state.capturedSignFile = null;
+  if (els.signFile) els.signFile.value = "";
+  if (els.signPreviewImg) els.signPreviewImg.removeAttribute("src");
+  if (els.signPreviewWrap) els.signPreviewWrap.hidden = true;
+  if (els.signClearBtn) els.signClearBtn.hidden = true;
+  setCameraStatus("");
+}
+
+function stopCameraStream(clearStatus = false) {
+  if (state.cameraStream) {
+    for (const track of state.cameraStream.getTracks()) {
+      track.stop();
+    }
+    state.cameraStream = null;
+  }
+  if (els.cameraVideo) els.cameraVideo.srcObject = null;
+  if (els.cameraPanel) els.cameraPanel.hidden = true;
+  if (els.cameraOpenBtn) els.cameraOpenBtn.setAttribute("aria-expanded", "false");
+  if (clearStatus) setCameraStatus("");
+}
+
+async function openCamera() {
+  const capability = getCameraCapability();
+  if (!capability.supported) {
+    setCameraStatus(
+      capability.reason === "insecure_context" ? "cameraInsecureContext" : "cameraUnsupported",
+      true
+    );
+    return;
+  }
+  stopCameraStream(false);
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false,
+    });
+    state.cameraStream = stream;
+    if (els.cameraVideo) {
+      els.cameraVideo.srcObject = stream;
+      if (typeof els.cameraVideo.play === "function") {
+        await els.cameraVideo.play().catch(() => {});
+      }
+    }
+    if (els.cameraPanel) els.cameraPanel.hidden = false;
+    if (els.cameraOpenBtn) els.cameraOpenBtn.setAttribute("aria-expanded", "true");
+    setCameraStatus("cameraReadyStatus", true);
+  } catch (err) {
+    const name = err && err.name ? String(err.name) : "";
+    let statusKey = "cameraStartFailed";
+    if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
+      statusKey = "cameraPermissionDenied";
+    } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+      statusKey = "cameraNotFound";
+    }
+    stopCameraStream(false);
+    setCameraStatus(statusKey, true);
+  }
+}
+
+function captureCameraFrame() {
+  const video = els.cameraVideo;
+  const dims = video
+    ? computeCaptureDimensions(video.videoWidth, video.videoHeight, 1600)
+    : { width: 0, height: 0 };
+  if (!dims.width || !dims.height) {
+    setCameraStatus("cameraCaptureFailed", true);
+    return;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = dims.width;
+  canvas.height = dims.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    setCameraStatus("cameraCaptureFailed", true);
+    return;
+  }
+  ctx.drawImage(video, 0, 0, dims.width, dims.height);
+  canvas.toBlob(
+    (blob) => {
+      if (!blob) {
+        setCameraStatus("cameraCaptureFailed", true);
+        return;
+      }
+      if (blob.size > MAX_SIGN_IMAGE_BYTES) {
+        setCameraStatus("imageTooLargeError", true);
+        return;
+      }
+      const captured = typeof File === "function"
+        ? new File([blob], "transit-sign-capture.jpg", { type: "image/jpeg" })
+        : Object.assign(blob, { name: "transit-sign-capture.jpg" });
+      if (els.signFile) els.signFile.value = "";
+      state.capturedSignFile = captured;
+      showSignPreview(captured);
+      stopCameraStream(false);
+      setCameraStatus("cameraCapturedStatus", true);
+    },
+    "image/jpeg",
+    0.9
+  );
+}
+
 async function submitSign() {
   const dict = UI_TEXT[state.lang] || UI_TEXT.en;
   const formData = new FormData();
-  const file = els.signFile.files && els.signFile.files[0];
-  if (file) {
-    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-      clearNode(els.signOutput);
-      els.signOutput.hidden = false;
-      els.signOutput.appendChild(el("div", "error-box", "Unsupported image type. Use PNG, JPEG, or WEBP."));
-      return;
-    }
-    formData.append("image", file);
+  const selection = resolveSelectedSignFile(els.signFile && els.signFile.files, state.capturedSignFile);
+  if (!selection.valid) {
+    clearNode(els.signOutput);
+    els.signOutput.hidden = false;
+    els.signOutput.appendChild(el("div", "error-box", dict[selection.errorKey] || dict.unsupportedImageError));
+    return;
+  }
+  if (selection.file) {
+    formData.append("image", selection.file, selection.file.name || "transit-sign.jpg");
   }
   formData.append("hint", els.signHint.value.trim());
   formData.append("language", state.lang);
@@ -1151,19 +1380,52 @@ function wireEvents() {
   });
 
   els.signFile.addEventListener("change", () => {
-    if (state.previewUrl) {
-      URL.revokeObjectURL(state.previewUrl);
-      state.previewUrl = null;
-    }
+    state.capturedSignFile = null;
+    stopCameraStream(true);
     const file = els.signFile.files && els.signFile.files[0];
     if (!file || !ALLOWED_IMAGE_TYPES.has(file.type)) {
+      if (state.previewUrl) {
+        URL.revokeObjectURL(state.previewUrl);
+        state.previewUrl = null;
+      }
       els.signPreviewWrap.hidden = true;
+      if (els.signClearBtn) els.signClearBtn.hidden = true;
       return;
     }
-    state.previewUrl = URL.createObjectURL(file);
-    els.signPreviewImg.src = state.previewUrl;
-    els.signPreviewWrap.hidden = false;
+    showSignPreview(file);
   });
+
+  if (els.cameraOpenBtn) {
+    els.cameraOpenBtn.addEventListener("click", () => {
+      if (state.cameraStream) {
+        stopCameraStream(true);
+      } else {
+        openCamera();
+      }
+    });
+  }
+
+  if (els.cameraCaptureBtn) {
+    els.cameraCaptureBtn.addEventListener("click", () => {
+      captureCameraFrame();
+    });
+  }
+
+  if (els.cameraStopBtn) {
+    els.cameraStopBtn.addEventListener("click", () => {
+      stopCameraStream(true);
+    });
+  }
+
+  if (els.signClearBtn) {
+    els.signClearBtn.addEventListener("click", () => {
+      clearSignSelection();
+    });
+  }
+
+  if (typeof window !== "undefined") {
+    window.addEventListener("pagehide", () => stopCameraStream(false));
+  }
 }
 
 async function init() {
@@ -1180,12 +1442,16 @@ if (typeof document !== "undefined" && typeof window !== "undefined") {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
+    MAX_SIGN_IMAGE_BYTES,
     TTS_LOCALE_MAP,
     UI_TEXT,
     buildItinerarySpeechText,
     clampStepIndex,
+    computeCaptureDimensions,
     formatTemplate,
+    getCameraCapability,
     oneWayArrowTransform,
+    resolveSelectedSignFile,
     selectEndpoints,
     selectPreferredVoice,
   };

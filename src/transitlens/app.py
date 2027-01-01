@@ -75,6 +75,7 @@ async def add_security_headers(request: Request, call_next) -> Response:  # type
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
         "img-src 'self' data: blob:; "
+        "media-src 'self' blob:; "
         "style-src 'self'; "
         "script-src 'self'; "
         "connect-src 'self'; "
