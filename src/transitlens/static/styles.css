@@ -34,6 +34,10 @@ body {
   line-height: 1.45;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -499,6 +503,45 @@ button:focus-visible {
   max-width: 100%;
   max-height: 150px;
   display: block;
+}
+
+.camera-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.camera-panel {
+  margin-bottom: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  background: #0f172a;
+}
+
+.camera-video {
+  width: 100%;
+  max-height: 200px;
+  border-radius: 6px;
+  display: block;
+  background: #020617;
+  object-fit: cover;
+}
+
+.camera-panel-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.camera-panel-actions .btn {
+  flex: 1;
+}
+
+.camera-status {
+  margin: 0 0 10px;
+  font-size: 0.78rem;
 }
 
 .kv-list {

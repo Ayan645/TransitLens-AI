@@ -44,7 +44,7 @@ _PLATFORM_RE = re.compile(
     re.IGNORECASE,
 )
 _DIRECTION_PREFIX_RE = re.compile(
-    r"(?:towards|toward|direction|bound\s+for|to)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s-]{1,32})",
+    r"(?:towards|toward|direction|bound\s+for|to)[ \t]+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F -]{1,32})",
     re.IGNORECASE,
 )
 _DIRECTION_SUFFIX_RE = re.compile(
@@ -290,7 +290,7 @@ def analyze_sign(
         raise SignValidationError("Provide a transit sign image or a short text hint.", status_code=400)
 
     net = get_active_network()
-    combined_text = " ".join(
+    combined_text = "\n".join(
         part for part in (clean_hint, Path(safe_filename).stem if safe_filename else "") if part
     )
     detected_lines, detected_stations, platform_hint, direction_hint = _extract_sign_entities(

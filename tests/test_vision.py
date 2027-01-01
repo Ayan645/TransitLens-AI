@@ -234,3 +234,31 @@ def test_gemini_opt_in_success_and_fallback(monkeypatch: pytest.MonkeyPatch) -> 
     assert fallback.source == "offline_fallback"
     assert "B101" in fallback.detected_lines
     assert len(fallback.warnings) == 1
+
+
+def test_direction_extraction_does_not_bleed_across_hint_and_filename(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("TRANSITLENS_ENABLE_GEMINI", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+    res = vision.analyze_sign(
+        image_bytes=make_png(),
+        content_type="image/png",
+        filename="transit-sign-capture.png",
+        hint="M2 Platform 2 towards Ramwadi",
+        language="en",
+    )
+    assert res.direction_hint == "Ramwadi"
+    assert "M2" in res.detected_lines
+    assert any("Ramwadi" in s for s in res.detected_stations)
+
+    filename_only = vision.analyze_sign(
+        image_bytes=make_png(),
+        content_type="image/png",
+        filename="m2_ramwadi_board.png",
+        hint="",
+        language="en",
+    )
+    assert "M2" in filename_only.detected_lines
+    assert any("Ramwadi" in s for s in filename_only.detected_stations)
